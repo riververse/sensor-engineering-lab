@@ -1,0 +1,127 @@
+/* Optics bench: quiet paper around an illuminated, calibrated display. */
+:root {
+  color-scheme: light dark;
+  --bg: #f3f7f6; --panel: #fff; --panel2: #e6efed; --ink: #162e32;
+  --muted: #3d595b; --faint: #536d6f; --line: #c5d5d3;
+  --green: #00695f; --green-dark: #deeeea; --orange: #9a4b18; --red: #a43f3d;
+  --strong-line: #779c96; --on-accent: #fff; --first-hover: #07544d; --blue: #245b80;
+  --paper-type: "Source Han Serif SC","Noto Serif CJK SC","Songti SC","STSong","SimSun",serif;
+}
+@media(prefers-color-scheme:dark) {
+  :root {--bg:#122426;--panel:#192e30;--panel2:#213c3e;--ink:#e8f3f0;--muted:#bed3d1;--faint:#9cb8b5;--line:#385456;--green:#88ddc8;--green-dark:#223e3c;--orange:#f5bc84;--red:#ffb0a4;--blue:#a4d1f0;--strong-line:#678f88;--on-accent:#132d29;--first-hover:#b0efdd}
+}
+body {font-family:var(--sans);text-rendering:optimizeLegibility}
+.site-header,main,.site-footer {max-width:1240px;padding-inline:clamp(18px,4vw,64px)}
+.site-header {min-height:80px;gap:32px}
+.brand {letter-spacing:.025em;font-weight:650}
+.brand-mark {background:var(--green);color:var(--on-accent);border-radius:3px 13px 3px 3px;font-size:29px;letter-spacing:-4px;padding:7px 10px 9px 7px}
+.brand-mark span {color:inherit;opacity:.7}
+.site-header nav a {box-shadow:none;padding:8px 2px}
+.site-header nav a.active {box-shadow:inset 0 -2px var(--green);color:var(--green);font-weight:650}
+.hero {gap:clamp(26px,5vw,76px);padding-block:clamp(40px,5.5vw,82px);grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
+.hero>div:first-child,.lesson-row>div,.road-step>div,.resource>div {min-width:0}
+.hero h1,.section-head h2,.page-head h1,.timing-preview h2,.reading h2,.path-preview h2 {font-family:var(--paper-type);font-weight:700;letter-spacing:-.055em;text-wrap:pretty}
+.hero h1 {font-size:clamp(38px,4.55vw,68px);line-height:1.24;margin:0 0 24px}
+.hero h1 em,.timing-preview h2 em {color:inherit}
+.eyebrow {color:var(--muted);letter-spacing:.055em;font-size:11px}
+.hero .intro,.page-head .lede,.case-intro {font-size:clamp(15px,1.17vw,17px);line-height:1.95}
+.hero-actions {flex-wrap:wrap;gap:14px 22px}
+.primary,.toast {color:var(--on-accent)}
+.primary:hover {background:var(--first-hover)}
+.text-link,.source-link {color:var(--green)}
+.primary,.secondary {border-radius:5px}
+.instrument,.plot-wrap {
+  --green:#82e8cd;--muted:#c4dad7;--faint:#abc4c0;--line:#44676b;--orange:#f6bf86;
+  color:#e2f3ee;background:#10383b;border:1px solid #21494c;
+}
+.instrument {border-radius:8px 20px 8px 8px;padding:clamp(18px,2.25vw,32px);box-shadow:6px 7px 0 var(--line-shadow,#b8cdca)}
+@media(prefers-color-scheme:dark){.instrument{--line-shadow:#243f42}}
+.instrument:before,.instrument:after {color:#86a4a2}
+.instrument-top {color:#c3d9d4;letter-spacing:.065em}
+.scope {background:#0a282c;border:1px solid #446463;border-radius:3px}
+.scope path[stroke="#31432f"] {stroke:#466968}
+.scope .hero-sweep {stroke:#89efd6}.scope .hero-sample {fill:#89efd6}
+.scope text[fill="#a6b3a7"] {fill:#b3ceca}
+.knob {border-color:#68938f;background:repeating-conic-gradient(#496e6c 0 3deg,#294d4a 3deg 7deg);box-shadow:inset 0 0 0 7px #355b59,0 2px 4px #0005}
+.principles {border:0;border-radius:3px;background:var(--panel2);padding:16px clamp(14px,2vw,26px)}
+.principles span {font-size:13px;color:var(--ink)}
+.section-head h2,.timing-preview h2 {font-size:clamp(26px,2.8vw,38px);line-height:1.46}
+.lesson-list {border-top:2px solid var(--ink)}
+.lesson-row {grid-template-columns:52px minmax(0,1fr) 145px 72px 22px;gap:clamp(10px,2vw,24px)}
+.lesson-row:hover {background:var(--panel2);padding-inline:10px}
+.lesson-row h3 {font-weight:650}
+.lesson-num {color:var(--green);font-size:21px}
+.lesson-row p,.path-preview p,.timing-preview p,.resource p,.road-step p {font-size:15px;line-height:1.85}
+.lesson-mini svg path:first-child {stroke:var(--strong-line)}
+.lesson-mini svg path:last-child {stroke:var(--green)}
+.lesson-mini svg path[stroke="#e7b17a"] {stroke:var(--orange)}
+.path-preview,.goal,.privacy-note {background:var(--green-dark);color:var(--ink);border-color:var(--strong-line)}
+.page-head {padding-block:clamp(26px,4vw,56px) 25px}
+.page-head h1 {font-size:clamp(31px,3.85vw,56px);line-height:1.35}
+.section-label {font-weight:600;letter-spacing:.055em}
+.lab {border-color:var(--strong-line);border-radius:8px;box-shadow:0 3px 0 var(--line)}
+.lab-toolbar {background:var(--panel)}
+.controls,.formula-box,.circuit-strip,.timing-method-diagram,.case-overview:not(.compact) {background:var(--panel2);border-color:var(--line)}
+.explanation,.engineering-case .explanation {grid-template-columns:minmax(105px,170px) minmax(0,760px);gap:clamp(22px,4vw,64px)}
+.reading p,.reading li {font-size:16px;line-height:1.95;color:var(--ink)}
+.reading h3,.resource h2 {font-weight:650}
+.reading,.road-step,.case-card,.source-inline {overflow-wrap:anywhere}
+.preset:hover,.preset.is-active,.small-button,.small-button.accent,.diagnostic-choice,.circuit-node,.timing-master,.road-tags a,.source-inline {border-color:var(--strong-line)}
+select {background:var(--panel);border-color:var(--strong-line)}
+input[type=range]::-webkit-slider-runnable-track {background:var(--strong-line)}
+input[type=range]::-moz-range-track {background:var(--strong-line)}
+input[type=range]::-webkit-slider-thumb {border-color:var(--panel)}
+input[type=range]::-moz-range-thumb {border-color:var(--panel)}
+.callout,.diagnostic-choice:hover,.diagnostic-choice.selected {background:var(--green-dark);color:var(--ink)}
+.timing-lanes>div:nth-child(3) b {color:var(--blue)}
+.timing-mini {background:var(--panel2);padding-inline:18px}
+.timing-mini i {border-color:var(--strong-line)}
+.timing-mini i:before {background:var(--green)}
+.timing-mini i:nth-of-type(2):before {background:var(--orange)}
+.timing-mini i:nth-of-type(3):before {background:var(--blue)}
+.case-preview {background:transparent;border:0;border-top:2px solid var(--ink);padding:26px 0 0}
+.case-preview .road-tags {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px}
+.case-preview .road-tags a {display:flex;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 0;font-size:14px;line-height:1.6;background:transparent;color:var(--ink)}
+.case-preview .road-tags a:hover,.resource h2 a:hover {color:var(--green);text-decoration:underline;text-underline-offset:4px}
+.resource {padding-block:24px}
+.resource .maker {color:var(--green);overflow-wrap:anywhere}
+.case-overview dd,.case-overview.compact dd {line-height:1.85}
+.road-tags a,.source-link,.small-button,.motion-button {min-height:38px}
+.motion-button {color:#d5e9e4}
+@media(max-width:760px) {
+  .site-header {padding-block:12px 0;gap:7px;align-items:start}
+  .brand {font-size:14px}.brand-mark {font-size:24px}.brand-sub {font-size:8px}
+  .site-header nav {width:100%;margin:0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 4px;font-size:12px}
+  .site-header nav a,.site-header nav a[data-nav=sources] {display:inline-flex;align-items:center;min-height:39px;padding:6px 0}
+  .hero {grid-template-columns:minmax(0,1fr);padding:32px 0;gap:27px}
+  .hero h1 {font-size:clamp(36px,8.5vw,53px);line-height:1.24;margin-bottom:15px}
+  .hero .intro {margin-bottom:15px}.hero .eyebrow {margin-bottom:15px}
+  .hero-actions .text-link {padding-block:7px}
+  .instrument {justify-self:start;max-width:none;padding:18px 15px 9px}
+  .scope {padding-top:5px}.instrument-top {margin-bottom:12px}
+  .instrument-readout {padding-top:9px}.instrument-caption {margin-top:2px}
+  .principles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:12px}
+  .principles span,.principles span:last-child {display:block;font-size:12px;line-height:1.5}
+  .principles b {display:block;margin-bottom:4px}
+  .lesson-row {grid-template-columns:25px minmax(0,1fr) 18px;gap:6px 10px;padding-block:20px}
+  .lesson-row p,.road-step p,.resource p {font-size:14px}
+  .case-preview .road-tags {grid-template-columns:1fr}
+  .case-preview .road-tags a {padding-block:12px}
+  .section-head {align-items:start;flex-wrap:wrap;gap:6px}
+  .metrics {grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
+  .metric-number {white-space:normal;overflow-wrap:anywhere}
+  .plot-heading {flex-wrap:wrap;gap:3px}
+  .reading p,.reading li {font-size:15px;line-height:1.95}
+  .hero-actions,.goal {align-items:flex-start}
+  .site-footer {font-size:12px}
+}
+
+/* Keep short Chinese lines balanced without touching the authored Chinese text. */
+@media(max-width:760px) {
+  .hero .intro,.page-head h1 {text-wrap:balance}
+  .hero .intro {font-size:clamp(14px,3.55vw,15px)}
+  .principles {grid-template-columns:.93fr 1.13fr 1fr;gap:8px;padding-inline:10px}
+  .principles span {text-wrap:balance}
+}
+/* The timing scope uses its own fixed channel inks, like the acquisition plots. */
+#timing-plot {background:#10383b;border:1px solid #21494c;border-radius:3px}
