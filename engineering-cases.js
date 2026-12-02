@@ -3736,3 +3736,1114 @@ window.SensorCaseOverviews["adi-adxl355-fifo-read-clear-evidence"] = {
   "boundary": "原创离散证据模型，未实物复现；不保证服务时间，不模拟器件并发边沿。",
   "takeaway": "状态位会被清除，历史证据不能随之消失；可解码也不等于完整同组三轴。"
 };
+
+// Original mixed-aperture budgeting case; all thirty-one prior cases retained unchanged.
+window.SensorCases.push({
+  "id": "nxp-rt1062-adc-etc-aperture-budget",
+  "maker": "NXP",
+  "title": "一个 PWM 触发采三路，为什么只有两路接近同时？",
+  "subtitle": "i.MX RT1062 · eFlexPWM / ADC_ETC / 双 ADC 采样时刻",
+  "question": "三路数据都在一帧里，哪两路才可以用在同一次快速计算？",
+  "summary": "对照 NXP 双 ADC 同源链，分别验收采样窗、通道时间差和整帧交付截止。",
+  "published": "2024-01-05",
+  "revision": "PMSMRT1060B Rev. 0 · 2024-01-05；PMSMRT1060 Rev. 0 · 2022-07（旧版路由）；MCUXpresso SDK 25.12.00-pvw2 独立示例",
+  "verified": "2026-11-20",
+  "evidence": "厂商用户指南与 SDK 示例文档 + 本站原创时序预算",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "driver",
+    "debug"
+  ],
+  "conditions": "i.MX RT1062（MIMXRT1060-EVKB 平台），只对照 NXP 的 12 位硬件触发双 ADC 演示拓扑；不假设厂商示例与另读的 SDK 示例软件版本一致。IMXRT1060RM Rev. 4.0 官网目录标注需账户，本次未取得正文；2022 年指南补充了该版 RT1060 参考设计的信号路径，不据此认定 2024 示例的具体路由编号、ADC 时钟/分频、寄存器设置或硅片勘误适用性。",
+  "sources": [
+    {
+      "id": "foc",
+      "label": "NXP PMSMRT1060B Rev. 0 · §3.1.1–3.1.2，图 10：PWM 与双 ADC 同步",
+      "url": "https://www.nxp.com/docs/en/user-guide/PMSMRT1060B.pdf",
+      "date": "2024-01-05；核验 2026-11-18"
+    },
+    {
+      "id": "route2022",
+      "label": "NXP PMSMRT1060 Rev. 0 · §2.4、§3.1.2 与图 12：旧版 RT1060 的 XBARA1 路由",
+      "url": "https://www.nxp.com/docs/en/user-guide/PMSMRT1060.pdf",
+      "date": "2022-07（原文仅标月份）；核验 2026-11-20"
+    },
+    {
+      "id": "edma",
+      "label": "NXP MCUXpresso SDK 25.12.00-pvw2 · adc_etc_edma 单输入示例",
+      "url": "https://mcuxpresso.nxp.com/mcuxsdk/25.12.00-pvw2/html/examples/driver_examples/adc_etc/adc_etc_edma/readme.html",
+      "date": "文档页未列原始发布日；版本 25.12.00-pvw2；核验 2026-11-18"
+    },
+    {
+      "id": "index",
+      "label": "NXP i.MX RT1060 产品文档目录 · IMXRT1060RM Rev. 4.0",
+      "url": "https://www.nxp.com/products/i.MX-RT1060?tab=Documentation_Tab",
+      "date": "目录列手册版本日期 2026-01-15；目录核验 2026-11-18，未读手册正文"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / SHARED START",
+      "title": "共同起跑，不等于整条链都同时采样",
+      "paragraphs": [
+        "NXP 的 MIMXRT1060-EVKB 演示用 PWM1 子模块 0 的 VAL4 匹配产生触发，经 ADC_ETC 启动双 ADC。两边各有一条两槽转换链（2+2），开启同源同步及链内背靠背转换。2024 年指南在两边转换完成后由 ADC_ETC 中断运行快速环，没有将其描述为三路 DMA 同时采样。",
+        "对应的三个时刻要分别记：PWM 发出触发、ADC 输入进入采集窗、转换结果可供上层使用。两条链可共用起点；链内第二项位于第一项之后，双 ADC 的实际采样孔径偏差仍需验证。"
+      ],
+      "sourceIds": [
+        "foc"
+      ]
+    },
+    {
+      "label": "02 / PWM PHASE",
+      "title": "INIT、VAL4 与结果时刻不能互换",
+      "paragraphs": [
+        "演示的子模块 1、2 随子模块 0 的主重载对齐。INIT 是重载后计数起点，VAL4 是产生采样触发的比较点；不能把一次上电写入计数器的偏移当作每轮稳态偏移。其他 MCU 的 ITR/TRGO、预装载提交规则及第一帧启动行为不能照搬。",
+        "2022 年 NXP 指南将 EVKB 列为支持板卡；该版的 RT1060 路由图把 FLEXPWM1_PWM1_OUT_TRIG0_1 经 XBARA1 接到 ADC_ETC_XBAR0_TRIG0。这是旧版参考设计的具名信号路径，不代表已核实 2024 年 EVKB 示例的具体初始化或两版的中断语义、时钟与分频相同。",
+        "迁移前要分别核对 PWM 与 ADC 时钟、更新生效边界、XBAR 路由、链长编码和结果槽位。本次未读到对应参考手册正文，不给寄存器值或可直接用的 SDK 配置。"
+      ],
+      "sourceIds": [
+        "foc",
+        "route2022",
+        "index"
+      ]
+    },
+    {
+      "label": "03 / TIMING BUDGET",
+      "title": "短安静窗里，优先让快变化的两路对齐",
+      "paragraphs": [
+        "原创三路模型：A、B 是需要比较的快速量，C 是慢变量。假设每周期 50 µs，触发在 9 µs，模拟前端在 9 µs 前已建立，采集安静窗为 8–13 µs。每槽采集 1 µs、后续转换 2 µs，先忽略路由、孔径偏差和额外间隔。该窗只约束采集；若实测也要求转换全程安静，必须重算。",
+        "单 ADC 顺扫 A/B/C，采集窗从 9、12、15 µs 开始，C 超出安静窗，A/B 相差 3 µs。两 ADC 的 2+1 教学安排不是 NXP 示例：ADC1 采 A 后 C，ADC2 采 B；窗口从 9、9、12 µs 开始，三个采集窗恰好放进安静窗，但末项无正裕量，不能据此验收。真正需要三个通道都同一时刻时，2+1 也不合格；要评估三 ADC 或外部同步采样方案。"
+      ],
+      "formula": "单 ADC：A/B/C 采集起点 = 9 / 12 / 15 µs\n双 ADC（理想 2+1）：A/B/C 采集起点 = 9 / 9 / 12 µs\n最后采集窗 12–13 µs：裕量 0 µs；最后转换结束 15 µs"
+    },
+    {
+      "label": "04 / DELIVERY",
+      "title": "最后一个值转完，才开始算交付余量",
+      "paragraphs": [
+        "假设帧可读后，最坏软件交付耗时 4 µs，消费截止为周期内 20 µs。双 ADC 模型交付时刻为 19 µs，余量 1 µs；这不能抵消安静窗余量为零。首次或重配后的采样还要单独验收，不能从稳态帧推出。",
+        "如果改用 DMA，单输入 PIT 示例只证明厂商有这条单结果演示，不证明两条链的请求可以合并成完整三路帧。多路 DMA 请求线、读取宽度、结果槽位和次序、混帧防护及缓冲区所有权均待验证；不要拿 DMA 写入时间冒充模拟采样时间。"
+      ],
+      "sourceIds": [
+        "edma"
+      ],
+      "formula": "双 ADC 教学交付：15 + 4 = 19 µs\n交付余量：20 − 19 = 1 µs；采集窗余量仍为 0 µs"
+    },
+    {
+      "label": "05 / FRAME IDENTITY",
+      "title": "每路都读到了，不代表它们属于同一周期",
+      "paragraphs": [
+        "教学记录按周期号和通道检查：A=周期 7，B=周期 7，C=周期 6，三个数都完整仍应拒绝；应用生成的周期标签只是工程手段，不宣称 ADC_ETC 自动附带这样的标签。数据只有通过通道身份、同周期归属、采样时间差和交付时限四道检查才可用于融合。"
+      ]
+    },
+    {
+      "label": "06 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "以下为待验证计划，尚未执行。限符合器件额定条件的隔离低压采集台架，不需要接电机功率级。"
+      ],
+      "bullets": [
+        "先核对完整料号、板卡与硅片版次、参考手册、触发路由、时钟和 SDK 版本；分开记录启动与稳态。",
+        "用可重复的低压输入标记采集窗与 A/B 相对孔径；PWM 触发标记和 DMA 完成标记不能代替模拟证据。",
+        "扫描负载与触发相位，分别测最坏建立、采集偏差和整帧交付延迟；保留正裕量。",
+        "覆盖缺一路、重配首帧、跨周期拼接以及传输拥塞，确认不完整帧显式失效。"
+      ]
+    },
+    {
+      "label": "07 / TRANSFER",
+      "title": "下一步先判断要保哪一种同时性",
+      "paragraphs": [
+        "纸面练习：保持触发在 9 µs，把末端安静窗延长至 14 µs，并加入全链 0.5 µs 的保守晚到量。末项采集到 13.5 µs，剩 0.5 µs；交付到 19.5 µs，也剩 0.5 µs。共享晚到不等于两路的相对偏差也只有 0.5 µs，后者还需独立证据。",
+        "仅运行本站原创时序和帧身份检查；没有运行厂商软件、做实物复现或给出实际电气保证。NXP 文档保留其版权，本文只释义和链接，不复制图、表或源代码。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["nxp-rt1062-adc-etc-aperture-budget"] = {
+  "problem": "三路结果落在同一帧里，但背靠背转换可能让第三路错过安静窗。",
+  "method": "把快变化的两路分到两个 ADC；分别核算采集、转换和整帧交付。",
+  "boundary": "厂商双 ADC 指南与原创三路时序模型；未实物复现，不是可直接烧录的配置。",
+  "takeaway": "同一触发不是同一采样时刻；安静窗和交付截止要分别留余量。"
+};
+
+// Original code-density diagnostics case; all thirty-two prior cases retained unchanged.
+window.SensorCases.push({
+  id: 'rpi-rp2040-e11-code-density',
+  maker: 'Raspberry Pi',
+  title: 'ADC 直方图有空格，是真缺码还是扫漏了？',
+  subtitle: 'RP2040-E11 · 斜坡码密度 · 采样相位对照',
+  question: '看到某个输出码计数为零，能否认定 ADC 的传输曲线缺了这一级？',
+  summary: '先验证输入扫得到每个码区间，再用码密度定位宽码和疑似缺码；两点标定不能覆盖局部异常。',
+  published: '2025-02-20',
+  publicationLabel: '所读版本发布',
+  revision: 'RP2040 Datasheet build 3184e62-clean · 2025-02-20；ADI AN-835 网页版',
+  verified: '2026-11-21',
+  evidence: '芯片厂商勘误与厂商测试方法 + 本站原创合成模型',
+  reproduction: '未本站实物复现',
+  status: '待学习',
+  lessons: ['adc','error','calibration','debug'],
+  conditions: '只针对所读版本列明的 RP2040 B0/B1/B2 和理想单调量化示例。不指定 ADC/DMA 配置、引脚或采样频率；真实板卡需核对供电参考、模拟输入、采样时刻和采集完整性。',
+  sources: [
+    {id:'errata',label:'Raspberry Pi RP2040 Datasheet · build 3184e62-clean · §4.9.3–4.9.4 与图 117 / 附录 B RP2040-E11（MIT 镜像固定版本）',url:'https://fab.cba.mit.edu/classes/863.25/people/Taeija-LeeHall-Watts/Projects/RetroRacing/videogamedesign/RP2040%20Datasheet.pdf',date:'2025-02-20（文档构建日期）；核验 2026-11-21'},
+    {id:'ramp',label:'ADI AN-835 · DC Testing / Linearity：已知斜坡分布与码密度',url:'https://www.analog.com/en/resources/app-notes/an-835.html',date:'网页未列原始发布日期；核验 2026-11-21'}
+  ],
+  blocks: [
+    {label:'01 / KNOWN ERRATUM',title:'勘误给出异常位置，不给出整板误差',
+     paragraphs:['Raspberry Pi 在 E11 中列出 512、1536、2560、3584 四处 DNL 误差峰，涉及 B0、B1、B2，未列规避办法。异常位置不等于四个码都缺失，也不能据此断言每块板上峰值相同。',
+     '12 位输出码并不保证 12 位有效精度。勘误列出的 8.7 位是该资料的实测 ENOB，不是本站测量，也不等于任意电压范围的静态校准精度。已有 RP2040 采样节拍案例解决的是时间轴；本案关注电压轴。'],sourceIds:['errata']},
+    {label:'02 / WIDTH',title:'数每个码出现多少次，用的是对输入分布的假设',
+     paragraphs:['固定参考与量程，向 ADC 提供经过独立检查、近似线性的慢斜坡，只分析被完整扫过的内部码窗。在采样点于电压轴充分覆盖、且有效样本未丢失时，出现次数近似反映码宽。可用完整内部码的平均计数归一化，也可用独立校验后的参考计数；只取一个异常小窗时，局部平均不一定等于理想 1 LSB。',
+     '若改用正弦，靠近峰顶的输入停留更久，期望计数本就不等；不能套用同一个均匀分母。码密度也丢掉了样本的先后顺序，不能单凭直方图证明单调。'],formula:'均匀覆盖且参考计数 Cref > 0：DNL[k] ≈ C[k] / Cref − 1（LSB）',sourceIds:['ramp']},
+    {label:'03 / FALSE HOLES',title:'同一相位重复八次，只反复踩到同样的两块砖',
+     paragraphs:['原创 4 码教学例，把电压用理想 LSB 归一化，四个窗口宽度均为 1。每次斜坡只在 0.5、2.5 处采样，重复八次，得到 [8, 0, 8, 0]，尽管理想 ADC 没有缺码。不断重复同一相位，只能把错误假设伪装成更高的样本量。',
+     '在保持斜坡条件不变的另一批，采样相位移到 1.5、3.5，得到 [0, 8, 0, 8]。合并后 [8, 8, 8, 8]。台架可有计划地平移启动相位或改变采样间距，但必须独立检查覆盖，不能把合成例的两相规则照搬到任意硬件。'],
+     formula:'原相位 [8,0,8,0] + 移相 [0,8,0,8] = [8,8,8,8]'},
+    {label:'04 / REAL WIDTH',title:'覆盖确认后才谈宽码与疑似缺码',
+     paragraphs:['另一组合成、单调量化窗口宽度为 [1, 2, 0, 1]；用每 1/8 LSB 一个中点样本扫过整个窗口，计数为 [8, 16, 0, 8]，参考为 8。模型的第 2 号码（从 0 编号）确实没有宽度，第 1 号码变宽，而端到端总宽未变。',
+     '在真实数据中，零计数只是候选证据。加密扫描并检查相位、斜坡局部线性、输入噪声、端点饱和与采样/传输丢失；条件不明时报告疑似，必要时以精密小步进和重复测量明确转换边界。该合成窗口不是 RP2040 的码宽或勘误曲线。'],
+     formula:'[8,16,0,8] ÷ 8 − 1 = [0,+1,−1,0] LSB；端到端宽度仍为 4 LSB'},
+    {label:'05 / CALIBRATION',title:'增益和偏置修完，不会把消失的信息补回来',
+     paragraphs:['两点标定把端点对齐，不能独立约束内部每个码宽。若一整段电压共用同一个原始码，单值查表也不能从这个码恢复段内位置。插值、平均或有意加入抖动可能在另一些经过验证的条件下改善估计，但不能仅凭平滑后的输出证明器件传输曲线已修复。',
+     '若只需要小范围测量，先验证实际工作区间与温漂；若规格要求全范围单调或更严线性，应比较有明确规格的采集链并留独立验收数据。不要把全范围一次小样本通过当成器件保证。']},
+    {label:'06 / BENCH ACCEPTANCE',title:'待执行的台架验收清单',
+     paragraphs:['以下为隔离低压台架方案，尚未执行，不包含可直接复制的寄存器配置。'],
+     bullets:['记录芯片版次、参考电压、温度、输入缓冲和采集程序；先独立确认斜坡的局部线性和端部保护。',
+     '按扫幅、斜率和采样间距检查码窗覆盖，保留上/下扫和不同启动相位，不以触顶码作归一化。',
+     '逐批检查样本总数、丢帧/溢出、位宽以及是否混入增益转换或滤波；先保存原始 ADC 码。',
+     '只在覆盖可复查时比较重复出现的宽窄码；用独立小步进验证疑似零宽区，保留边界和未验证项。']},
+    {label:'07 / TRANSFER',title:'下次看到空桶，先要求一份覆盖证据',
+     paragraphs:['纸面练习：两次相位输出 [6,0,6,0] 与 [0,6,0,6]，合并为 [6,6,6,6]，能否据此断言任意速率下都无缺码？不能；它只反驳这组有限记录中由相位造成的零计数。实际设计还要规定有效量程、温度和输入条件。',
+     '仅执行原创教学模型，无厂商代码运行或实物复现。资料保留原版权；Raspberry Pi 所读文档标 CC BY-ND 4.0，本文只释义、链接，不复刻原图表。']}
+  ]
+});
+window.SensorCaseOverviews['rpi-rp2040-e11-code-density'] = {
+  problem:'斜坡直方图出现零计数，可能是硅片特性，也可能是扫幅、相位或采集链漏掉了样本。',
+  method:'分离采样覆盖与码宽，改变相位复查，再用独立输入步进验证边界。',
+  boundary:'RP2040 厂商勘误和 ADI 方法；计数为原创教学数据，未实物复现。',
+  takeaway:'次数多不等于覆盖好；把验证资源先用在区分真缺码和假空桶上。'
+};
+
+// Original bridge reference-plane and settling case; all thirty-three prior cases retained unchanged.
+window.SensorCases.push({
+  id:'adi-cn0608-bridge-reference-plane',
+  maker:'ADI',
+  title:'同一个激励源，为什么换根线称重就偏了？',
+  subtitle:'CN-0608 · 四线与六线称重桥 · 参考取样点与建立时间',
+  question:'ADC 的信号和参考都来自同一个电源，线缆压降和上电瞬态会自动抵消吗？',
+  summary:'先找信号和参考共同经历的压降，再分开验收稳态比例与复电后的可用采样窗。',
+  published:'2026-09',
+  publicationLabel:'所读版本发布',
+  revision:'ADI CN-0608 Rev. 0 · 2026-09（PDF 修订表；发布页标 2026-09-14）',
+  verified:'2026-11-22',
+  evidence:'ADI 厂商参考电路与数据手册 + 本站原创合成模型',
+  reproduction:'未本站实物复现',
+  status:'待学习',
+  lessons:['adc','reference','error','calibration','debug'],
+  conditions:'以所读版本为准，仅讨论桥臂附近的差分激励和两条测量路径，不给出器件配置或选取滤波元件的数值。全部算例是理想分压 / 一阶响应，不是 AD4170-4 内部结构、输出时序或精度保证。',
+  sources:[
+    {id:'circuit',label:'ADI CN-0608 Rev. 0 · pp.3–6、8 / Figs. 1–3：比例测量、缓冲器与四线/六线接法',url:'https://www.analog.com/media/en/reference-design-documentation/reference-designs/cn0608.pdf',date:'Rev. 0 首发 2026-09（p.8 修订表）'},
+    {id:'index',label:'ADI CN0608 发布页 · 参考电路与评估条件',url:'https://www.analog.com/en/resources/reference-designs/circuits-from-the-lab/cn0608.html',date:'发布页面标 2026-09-14；核验 2026-11-22'},
+    {id:'adc',label:'ADI AD4170-4 数据手册 Rev. A · Reference Input / Reference Buffers / Bridge Power-Down Switch / Digital Filter',url:'https://www.analog.com/media/en/technical-documentation/data-sheets/ad4170-4.pdf',date:'Rev. 0 2024-05；Rev. A 2025-10（PDF p.3 修订表）；核验 2026-11-22'}
+  ],
+  blocks:[
+    {label:'01 / SAME SOURCE?',title:'同一个电源，不代表测的是同一对端点',
+     paragraphs:['固定载荷下，桥的差分输出随实际桥端激励成比例。若参考电压取自板端电源而非桥端，激励正负线的压降先改变分子，却没有进入分母。四线接法没有额外桥端感测对；CN-0608 图 2 展示这种本地参考接法。六线接法另外取桥端 SENSE±，图 3 将它们接入差分参考，使激励线上的压降能在理想稳态比例中抵消。', '这不是给桥补电：这里的感测线是给 ADC 测参考，不是稳压器的远端闭环反馈。不做本例的实物外推，也不把六根线当成所有误差的万能解法。'],sourceIds:['circuit']},
+    {label:'02 / STATIC RATIO',title:'在纸上把同一次掉压放到两个分母',
+     paragraphs:['原创例：固定载荷比例 k = 0.002 V/V，5 V 理想源，桥等效输入电阻 350 Ω，往返激励线总电阻 7 Ω。假定感测不取电流、ADC 无误差，则桥端电压为 4.90196 V，差分输出约 9.80392 mV。先按精确值计算再四舍五入。', '用板端 5 V 作参考，读数约 1.96078 mV/V，比真实比例低 1.9608%；改用桥端 4.90196 V，结果回到 2.00000 mV/V。两种接法的原始输出同样小于 10 mV，抵消发生在比例中。'],
+     formula:'V桥 = V源 × R桥 / (R桥 + R线总)\nV信号 = k × V桥\n板端参考：V信号/V源 = k × 350/357；桥端参考：V信号/V桥 = k'},
+    {label:'03 / CALIBRATION',title:'校准可以吸收固定误差，不会预测下一根线',
+     paragraphs:['假定在 7 Ω 时完成理想两点标定，只改变总线阻到 14 Ω，其他条件不变。板端参考下，新旧斜率之比为 357/364 ≈ 0.98077，相对旧标定仍低 1.9231%。这不是说接入任何线缆都会出现相同误差，而是说明一次标定无法预知之后发生的线阻或连接变化。', 'ADI 的六线实例还用了 PDSW1 桥电源开关。其导通压降在该接法的稳态比例中可共同出现；是否仍有足够的参考电压、PGA 共模/差分范围或信噪表现要另核。信号越小，固定的输入噪声相对于信号也可能越大。'],sourceIds:['circuit','adc']},
+    {label:'04 / SETTLING',title:'低频比例正确，复电后第一笔仍可能偏',
+     paragraphs:['CN-0608 对信号和参考都配置外部 RC。AD4170-4 参考输入被内部开关电容持续采样；该设计启用参考缓冲，避免把大外部 RC 与未经缓冲的参考输入直接等同。真实接法仍要按数据手册验证；缓冲开启本身并不是复电后全链已经建立的证据。', '另一个独立教学例：同一理想阶跃经过信号 τs = 2 ms 和参考 τr = 4 ms，两条路径从零开始，各自产生自己的建立曲线。设信号稳态等于 k 乘参考稳态，t = 8 ms 时比例是约 1.1353k，仍高 13.53%；若两时间常数相等，理想比例在分母非零时才恒定。真实器件还要核对参考有效范围、传感器热/机械响应和数字滤波建立，合成的 8 ms 不提供丢样阈值。'],sourceIds:['circuit','adc'],
+     formula:'比例/k = (1 − exp(−t/τs))/(1 − exp(−t/τr))（t > 0，且参考分母有效）'},
+    {label:'05 / ACCEPTANCE WINDOW',title:'把有效参考、模拟建立与数字滤波分开留证',
+     paragraphs:['先在允许量程内，确认参考端和信号端分别何时落入各自的容差；只在这之后再看原始输出的年龄和历史窗口。ADC 有新转换指示，不代表该结果没有用到更早的过渡样本。CN-0608 的噪声结果只对应所列六线、输入 RC、滤波和负载条件，与本例计算的早期比例偏差是两种证据。', '不能只看比值：两路都衰减到同一比例时，输出近似没变仍可能已经不在线性量程内，或者信噪比不再满足用途。每次首次可用结果都按整条测量链审查。'],sourceIds:['circuit','adc']},
+    {label:'06 / BENCH ACCEPTANCE',title:'待执行的台架验收清单',
+     paragraphs:['下面是符合额定条件的低压测试思路，尚未执行，不提供用于实际设备的接线或寄存器值。'],
+     bullets:['确认零载和一个独立已知载荷；同批记录板端激励、桥端激励、原始码和温度，不把一个零载点当成增益检查。','在受控的线阻与接触条件下比较两种参考位置时的稳态斜率，并复查 ADC 输入及参考是否落在手册允许范围。','若已采用间歇激励，同步记录复电事件、差分电压、参考和原始码；用稳态窗口作对照，分别标注未建立、饱和和已可用。','重复几个温度/载荷条件并保留最差窗口与正裕量；把未测的共模变化、EMC 和开机状态单列。']},
+    {label:'07 / TRANSFER',title:'排查时先问：共同变化是否真的进入了两条路径？',
+     paragraphs:['纸面练习：桥电压下降 5%，输出也下降 5%。若参考始终固定，比例低 5%；若参考也同比、同步下降且一切在线性范围，理想比例不变。只看到同源的接线标牌，还回答不了参考位置和动态建立。', '本站只运行原创算例和内容测试；未运行厂商代码、接线或验证任何设备。厂商资料保留其版权，本站只释义和链接，不复制原图表。']}
+  ]
+});
+window.SensorCaseOverviews['adi-cn0608-bridge-reference-plane'] = {
+  problem:'信号和参考名义上同源，但本地参考漏掉了激励线压降，动态建立还可能不同步。',
+  method:'在分子和分母上标实际测量端点；先检查稳态比，再分开核模拟与数字的有效时间。',
+  boundary:'ADI CN-0608 参考设计和原创分压 / 一阶响应；未实物复现，不指定器件参数。',
+  takeaway:'比例法只抵消两条路径共同经历的变化，不会抵消量程问题或不同的建立过程。'
+};
+
+// Append-only HRTIM restart-phase case; prior cases and overviews unchanged.
+window.SensorCases.push({
+  "id": "st-g474-hrtim-postscaler-restart",
+  "maker": "ST",
+  "title": "同样是每 12 周期一次，为什么重启后第一笔先到了？",
+  "subtitle": "STM32G474RE · HRTIM ADC 触发后分频 · 批次首笔相位",
+  "question": "定时器计数归零、采样稳态频率正确，能否保证重启后的第一笔 ADC 转换仍落在指定 PWM 周期？",
+  "summary": "分别验收波形事件、触发后分频和 ADC 完成；保留余数的分频器可以在相同稳态频率下产生不同首笔相位。",
+  "published": "2023-05-23",
+  "publicationLabel": "原始观察发布",
+  "revision": "STM32G474RE · RM0440 Rev 9（2025-03-14）与 ES0430 Rev 10（2026-11）",
+  "verified": "2026-11-24",
+  "evidence": "ST 厂商参考手册、勘误、员工回复 + 社区 GPIO 观察 + 本站原创事件模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug",
+    "driver"
+  ],
+  "conditions": "按所引版本核对 STM32G474RE 的一个有效事件链。示例路由与论坛工程独立；未核实论坛 ADC 选择、硅片版次、具体时钟和寄存器快照，不作为配置模板或其他 MCU 的复位保证。",
+  "sources": [
+    {
+      "id": "manual",
+      "label": "ST RM0440 Rev 9 · 表 67/166、图 278–281、HRTIM_ADC1R 与 HRTIM_ADCPS1/2",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf",
+      "date": "2025-03-14（修订表）"
+    },
+    {
+      "id": "thread",
+      "label": "ST 社区 · STM32G474RE 停启观察与 ST 员工答复",
+      "url": "https://community.st.com/stm32-mcu-products-25/hrtim-repetition-counter-resets-on-stop-start-but-adc-postscaler-does-not-is-there-a-way-to-manually-reset-the-postscaler-1571",
+      "date": "原帖 2023-05-23；员工答复 2023-06-01"
+    },
+    {
+      "id": "errata",
+      "label": "ST ES0430 Rev 10 · 表 1/2、HRTIM §§2.11.1–2.11.2",
+      "url": "https://www.st.com/resource/en/errata_sheet/es0430-stm32g471xx473xx474xx483xx484xx-device-errata-stmicroelectronics.pdf",
+      "date": "2026-11（PDF）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / FIRST PHASE",
+      "title": "频率一样，第一笔可以落在不同周期",
+      "paragraphs": [
+        "PWM 定时器决定候选事件出现的时刻；ADC 触发后分频再决定放行哪些候选。论坛记录中的 STM32G474RE 以 96 kHz PWM 与 8 kHz 更新工作，两路平均都每 12 周期一次，但停启并写零定时器计数后，ADC 完成相对 HRTIM 更新的位置仍变化。",
+        "ST 员工说明，在所讨论的 HRTIM 停启场景，ADC 后分频内部计数不会随停启清零；首次触发先走完旧计数。这个说法与该观测相符，不把它外推到整个外设复位、其他型号或所有启动方式。"
+      ],
+      "sourceIds": [
+        "thread"
+      ]
+    },
+    {
+      "label": "02 / ROUTE",
+      "title": "先核对事件源、ADC 组别、活动配置",
+      "paragraphs": [
+        "独立的合法路由例：Timer A period → HRTIM_ADC1R.ADC1TAPER → HRTIM ADC trigger 1 → ADC1 常规组（ADC_CFGR.EXTSEL = 21，即 0b10101）。RM0440 表 67/166 支持这条路：同一个选择值在 ADC1 注入组的 JEXTSEL 指向 trigger 5。这里的 trigger 1 是 HRTIM 输出编号，不是 ADC1 实例的专用信号。",
+        "以中心对齐的 Timer A 周期事件为例，ADROM=10 选择峰顶（CNT = PER），ADROM=01 选择谷底（CNT = 0），而 00 允许两个端点；源选择和活动值核对后，再数后分频真正收到的事件。PSC=11 的每 12 个候选一次，只在设定路径上且没有混入额外源时适用；每个 PWM 周期不一定只有一个候选事件。"
+      ],
+      "sourceIds": [
+        "manual"
+      ]
+    },
+    {
+      "label": "03 / COUNT MODEL",
+      "title": "用同一事件序列隔离两个状态",
+      "paragraphs": [
+        "合成例：每个 PWM 周期仅有一个峰顶候选，首个有效候选编号从 1 开始；只模拟事件计数，不模拟 ADC 忙、IRQ 延迟、DMA 或模拟取样。旧分频 N=12，停前本轮已走 r=5 个候选。若内部相位保留，重启后在第 7、19、31 个候选放行；若在边界明确使其回到零相位，则在第 12、24、36 个放行。",
+        "假定更新参照在第 12、24、36 周期且其本身已独立对齐，两列的相对偏移分别恒为 −5 与 0 周期。以理想周期 1/96 kHz 换算，5 周期约 52.08 µs；这是两个候选索引的间隔，不是转换延迟或论坛重测值。"
+      ],
+      "formula": "第一个放行候选 k₁ = N − r，0 ≤ r < N\nkₘ = k₁ + (m − 1) × N"
+    },
+    {
+      "label": "04 / BOUNDARIES",
+      "title": "写零 CNT、更新预装载与复位外设是三件事",
+      "paragraphs": [
+        "HRTIM 主计数器、各时基的 REP 与各 ADC 触发后分频计数分开核查。RM0440 说明触发选择和分频编程寄存器可预装载；读回设定比例，不能证明活动值已经装载或内部剩余计数已回到初值。论坛里的停在指定候选前是条件性思路，不能当作立即停机或任意拓扑下可复制的配置。",
+        "RCC_APB2RSTR.HRTIM1RST 是 HRTIM1 外设复位，和单纯改 CNT 或停计数不同，会波及该外设其他配置；本例没有实测它的首笔相位，也不把随意外设复位当成运行时方案。"
+      ],
+      "sourceIds": [
+        "manual",
+        "thread"
+      ]
+    },
+    {
+      "label": "05 / ERRATA",
+      "title": "分清更新标记本身是否可信",
+      "paragraphs": [
+        "ES0430 Rev 10 §2.11.1 描述特定 up-down 与峰顶 ROM 条件下，计数器复位可能产生意外寄存器更新；触发条件见勘误的 TxREPU、TxRSTU、RSYNCU 联合配置。§2.11.2 描述特定 burst idle 后从峰顶异常起跑。两者不能替代对 ADC 后分频余数的解释，也不能证明论坛工程命中过这些条件。先按实际芯片标记或 REV_ID 和设置核查。",
+        "论坛示波记录标的是 HRTIM 更新中断和 ADC 转换完成中断中的 GPIO，不等于直接测到了模拟采样孔径。出现相移时还要分开核对事件生成、转换开始/完成、软件响应和数据进入缓冲区的序号，不能只对比两条中断 GPIO。"
+      ],
+      "sourceIds": [
+        "errata",
+        "thread"
+      ]
+    },
+    {
+      "label": "06 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "下面是隔离低压、非功率运行条件下的验证清单，本站尚未执行。先固定单路输入和一条候选路径，再扩大到多个 ADC 触发。"
+      ],
+      "bullets": [
+        "保存具体 MCU、REV_ID、手册版本、HRTIM 时钟、period 事件选择、PSC、ADC 触发沿和 ADC 常规/注入组配置；确保快照能区分活动与预装载。",
+        "建立明确的候选事件时间参照，分别记录重启后第一个候选、首次 EOC 和首个缓冲区标记；可用硬件同步标记候选事件，GPIO 中断只记录软件可见点。",
+        "选择多种停止相位重复；比较仅停启/写零 CNT 与经独立验证的初始化方案，分开统计首笔候选索引和稳定间隔，记录 ADC 忙、溢出或丢帧。",
+        "若业务需要三路错相，在每一输出路单独验收 ADROM、活动触发源、转换/建立预算、数据与时间戳对应；不可把同一批 DMA 通知视作三路同时采样。"
+      ]
+    },
+    {
+      "label": "07 / TRANSFER",
+      "title": "验收不止每秒几笔，还要首笔是第几笔",
+      "paragraphs": [
+        "纸面练习：N=12，停前 r=11，假设没有漏事件，保留相位时重启后第 1 个候选放行；清零相位时第 12 个才放行。把首笔策略写进启动契约；若应用不能在指定候选等待，明确过渡数据无效的条件而不是假定重启一定对齐。",
+        "测试只运行本站整数计数教学模型和内容回归，没有运行厂商代码或实物。厂商资料和社区波形保留原权利，本站仅释义并链接。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["st-g474-hrtim-postscaler-restart"] = {
+  "problem": "波形能重启，ADC 也保持目标频率，但首笔相对 PWM 的周期索引可能漂移。",
+  "method": "拆开候选事件、ADC 触发后分频和完成标记，按多个停止相位核对首笔与稳态。",
+  "boundary": "STM32G474RE 手册、勘误与社区 GPIO 观察；算例为原创事件模型，未实测。",
+  "takeaway": "同一输出频率不约束首笔相位；重启验收要独立写明首个有效候选。"
+};
+
+// Append-only first-party metrology case; prior case bytes unchanged.
+window.SensorCases.push({
+  "id": "rls-ms10-thermal-datum",
+  "maker": "RLS",
+  "title": "磁尺热了，为什么重新归零还会差？",
+  "subtitle": "RLS MS10 / TRS · 热基准 · 长度比例误差",
+  "question": "钢载体会随温度伸长。把热态读数重新置零，能让整段行程都回到参考位置吗？",
+  "summary": "先分清固定点、读数零点和独立长度基准。归零能去掉该点的偏差，但不会消掉误差随距离增加的斜率。",
+  "published": "2026-10-07",
+  "publicationLabel": "所读版本发布",
+  "revision": "RLS MSD01_13 Issue 13（2026-10-07）· MS10 与 TRS",
+  "verified": "2026-11-27",
+  "evidence": "厂商数据手册及安装资料 + 本站独立合成量纲模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "error",
+    "calibration",
+    "debug"
+  ],
+  "conditions": "仅对应所引 MS10 版本及允许滑移的 TRS 安装关系。模型用均匀温升、固定热基准、理想稳定独立参考，假设自由栅距随载体均匀伸长。不推断已装整机的有效热系数。",
+  "sources": [
+    {
+      "id": "datasheet",
+      "label": "RLS MSD01_13 · 第 8 页载体与第 22–23 页 TRS 热基准",
+      "url": "https://cdn.rls.si/documents/datasheets/MSD01_10.pdf",
+      "date": "2026-10-07（PDF 封面版本；网址文件名滞后）"
+    },
+    {
+      "id": "mount",
+      "label": "Renishaw · 编码器尺带安装与热行为白皮书",
+      "url": "https://www.renishaw.com/resourcecentre/download/white-paper-mounting-encoder-scales-for-optimum-thermal-performance--108184?userLanguage=it",
+      "date": "2019-01（发布页；只用于解释耦合机制）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / THE DATUM",
+      "title": "固定点决定从哪里开始伸长",
+      "paragraphs": [
+        "MSD01_13 第 8 页为 MS10 所在型号组列了不锈钢载体约 17 ppm/K；第 22–23 页说明 TRS 导轨可让尺带伸缩，夹块给出热固定点，按需求设在端点或中央。导轨材料自身的系数不能当作尺带的系数。",
+        "物理固定点是机械约束，显示归零点是坐标定义，磁参考标记用于找基准。这三个点有时重合，但不能默认相同。"
+      ],
+      "sourceIds": [
+        "datasheet"
+      ]
+    },
+    {
+      "label": "02 / CONDITIONS",
+      "title": "先定参照系，再讨论读数偏大还是偏小",
+      "paragraphs": [
+        "合成比较中，一米目标保持真实坐标不动，尺带变长使同一目标跨过的名义刻度更少。因此材料伸长为正，显示减真值可为负。如果参考也热伸缩或固定点在实验室坐标中移动，不能沿用这个符号和数量。",
+        "粘贴、机械夹紧和允许滑移的安装，可能让尺带追随自身、基底或介于两者之间的热行为。白皮书解释这一机制，不提供该磁尺安装的补偿系数。"
+      ],
+      "sourceIds": [
+        "datasheet",
+        "mount"
+      ]
+    },
+    {
+      "label": "03 / SYNTHETIC SCALE MODEL",
+      "title": "一米伸了 170 µm，显示约少 170 µm",
+      "formula": "q = 1 + αΔT；x_ind = d/q（从固定点量）\ne(d) = x_ind − d = d(1/q − 1)\ne_rezero(d) = e(d) − e(d₀)",
+      "paragraphs": [
+        "取 α=17 ppm/K、ΔT=+10 K，名义一米的同一段材料伸长 +170 µm；独立真实参考在 +1 m 固定，显示误差为 −169.971 µm。",
+        "在热态把 d₀=+100 mm 处的误差对零，d=+1 m 还剩 −152.974 µm。若固定点在中间且温度均匀，原本在两侧等距处的误差符号相反。所有数值为合成算例。"
+      ]
+    },
+    {
+      "label": "04 / MEASUREMENT",
+      "title": "用多点拟合把零漂与比例漂移拆开",
+      "paragraphs": [
+        "每个温度下用独立量具记录多个位置的显示减参考，不只拿一个原点来拟合。截距的变化可反映零偏；斜率的变化可反映长度比例。残差若随位置弯曲或升降温路径分叉，先查温度梯度、基底约束和迟滞。",
+        "独立参考也有温度与几何误差。要记录它的温补、线位和不确定度；同一只尺的读数不能反过来充当其标定真值。"
+      ]
+    },
+    {
+      "label": "05 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "本站尚未执行以下台架验证，未使用厂家内部测量数据。"
+      ],
+      "bullets": [
+        "记录尺带、底座、夹块与参考点布局，固定坐标符号和所读资料版本。",
+        "同步记录尺带与机架多点温度、真实参考和被测读数；等待达到规定稳定度。",
+        "每个条件测近点、中点和远点，先保留原始零点，再比较重归零的残差斜率。",
+        "留出至少一个长度和一个温度点作独立检验，分开报告安装重复性与不确定度。"
+      ]
+    },
+    {
+      "label": "06 / EXERCISE",
+      "title": "把固定点改在中间，再画一次误差线",
+      "paragraphs": [
+        "纸面练习：在相同升温下把热固定点放中间，目标分别距其 −500、+500 mm，误差约 +84.986、−84.986 µm。安装改变后应重测，而不是直接把原系数写进补偿。",
+        "本站只运行合成模型。产品图与手册版权归权利人；本站仅释义与链接。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["rls-ms10-thermal-datum"] = {
+  "problem": "热态同一点重新归零以后，远处仍会留下与距离相关的偏差。",
+  "method": "先定机械热固定点，再用稳定长度参考分开估计零偏与尺度斜率。",
+  "boundary": "RLS 手册的载体系数不是整机有效系数；理想模型未验证现场安装。",
+  "takeaway": "单点重新归零能消掉该点的截距误差，但远处仍会留下随距离变化的比例误差。"
+};
+
+// Append-only first-party metrology case; prior case bytes unchanged.
+window.SensorCases.push({
+  "id": "renishaw-rle-abbe-reference-lines",
+  "maker": "Renishaw",
+  "title": "两条测量线取平均，就能消掉阿贝误差吗？",
+  "subtitle": "Renishaw RLE · 阿贝臂长 · 有符号的测量线",
+  "question": "参考和反馈都测位移，却离工作线不同距离。带偏摆的滑台在两条线上的残差能直接求平均吗？",
+  "summary": "先标测量线相对工作线的有符号偏移。对称时可消掉一阶项，不对称时应按臂长外推到工作线。",
+  "published": "2026-06",
+  "publicationLabel": "所读版本发布",
+  "revision": "Renishaw RLE 安装指南 M-5225-0568-08-A2 · C.1–C.2",
+  "verified": "2026-11-27",
+  "evidence": "厂商安装指南几何模型 + 本站原创合成双线算例",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "error",
+    "calibration",
+    "debug"
+  ],
+  "conditions": "仅用所引指南版本中指定的 d·sinθ 投影几何；合成的两条测量线同一姿态、共同零基准、刚体。未运行激光系统，不把共模偏差当作已校正。",
+  "sources": [
+    {
+      "id": "rle",
+      "label": "Renishaw RLE 安装指南 · 第 73–74 页，附录 C.1 与 C.2",
+      "url": "https://www.renishaw.com/resourcecentre/download/installation-users-guide-rle-fibre-optic-laser-encoder--121108?userLanguage=en#page=73",
+      "date": "2026-06（PDF 版次）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / REFERENCE GEOMETRY",
+      "title": "工作线、反馈线和临时参考线并不自动重合",
+      "paragraphs": [
+        "RLE 指南采用测量线与工作线相距 d、平台俯仰或偏摆 θ 的几何；该图景下阿贝项为 d·sinθ，小角度约为 d·θ，θ 用弧度。另一种几何不必满足同一个精确三角式。",
+        "对同一角度，测量线在工作线不同侧可取带符号的 d；把它们都当正值会弄错校正方向。"
+      ],
+      "sourceIds": [
+        "rle"
+      ]
+    },
+    {
+      "label": "02 / SYNTHETIC PAIR",
+      "title": "一边 35 mm，另一边 25 mm，简单平均偏了",
+      "formula": "e(d)=b+d·sinθ\nb=(d₊·e₋−d₋·e₊)/(d₊−d₋)",
+      "paragraphs": [
+        "合成同姿态：工作线上的残差 b=8 µm，d₊=+35 mm，d₋=−25 mm，θ=+0.4 mrad。两条线的残差约为 +22、−2 µm，算术平均 +10 µm，而按臂长外推在 d=0 得 +8 µm。",
+        "θ 改为 −0.4 mrad 时，读数约为 −6、+18 µm，算术平均 +6 µm，外推仍为 8 µm。8 µm 是共同残差，不因外推而消失。"
+      ]
+    },
+    {
+      "label": "03 / LIMITS",
+      "title": "两台仪器各自有偏差，就不能把斜率全当偏摆",
+      "paragraphs": [
+        "若两线各有独立标定残差、读数不是同一时刻，或者平台不满足刚体假设，双线拟合的截距与斜率都可能受污染；两线太近也会放大角度估计中的差分读数噪声。",
+        "余弦误差是测量方向和行程方向不平行的投影误差；数据龄对应的是速度乘延迟。它们和阿贝臂长乘姿态变化是不同的证据路径。"
+      ],
+      "sourceIds": [
+        "rle"
+      ]
+    },
+    {
+      "label": "04 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "以下为计划，本站尚未执行。先做静态多点比较，不上来就从运动记录反推补偿量。"
+      ],
+      "bullets": [
+        "画出三条参考线和工作面的关系，标明每个偏移的符号与量具。",
+        "在同一姿态、同一物理位置采两条线的数据，另外记录可复核的偏摆或俯仰。",
+        "改变姿态符号或交换测线，观察与 d 成比例的项是否反转，识别各通道偏差。",
+        "留出多个位置和速度工况；动态比较单独核实时间基准，再报告残差与量测不确定度。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "什么时候能求平均，什么时候该改变装法",
+      "paragraphs": [
+        "纸面练习：两条线改成 +25、−25 mm 且仍满足共同残差假设，等权平均会回到 8 µm。若能将反馈和参考进一步靠近工作线，通常比增加数学补偿更直接地降低该几何敏感度。",
+        "算例只用于隔离几何量；没有激光精度、认证或物理测量结论。厂商图片与手册图未复制，本站只作释义和链接。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["renishaw-rle-abbe-reference-lines"] = {
+  "problem": "两条测量线对工件的偏移不同，同一微小偏摆会造成不同的位置残差。",
+  "method": "给横向臂长定符号，在同一姿态下用两条线的残差外推，或把测量线移近工作线。",
+  "boundary": "RLE 指南提供几何，双线数值是合成算例；未验证真实机械与时间同步。",
+  "takeaway": "只有在臂长对称且其他偏差条件满足时，等权平均才抵消该几何项。"
+};
+
+// Append original round-robin overflow identity case; retain all existing case bytes.
+window.SensorCases.push({
+  "id": "rpi-rp2040-round-robin-overflow",
+  "maker": "Raspberry Pi",
+  "title": "三路 ADC 漏一笔，过了下一帧还会串道吗？",
+  "subtitle": "RP2040 · 轮询通道 · FIFO 溢出后的样本身份",
+  "question": "三路依次转换，DMA 每三个数拼一帧。一次 FIFO 溢出后，为什么 DMA 仍能填满缓冲区，三条曲线却可能持续串道？",
+  "summary": "轮询按转换完成推进，DMA 按成功取出的结果计数。FIFO 丢一个结果后，两条计数轴会错开，直到有可信的新边界。",
+  "published": "2026-11-19",
+  "publicationLabel": "所读版本发布",
+  "revision": "RP2040 Datasheet Release 13 · build 4c5ccacb2c2f（2026-11-19）；对照固定版 Pico SDK 源码与SDK 维护者勘误。",
+  "verified": "2026-11-28",
+  "evidence": "厂商手册与 SDK 注释对照 + 本站原创合成事件验证",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "只讨论 RP2040，非 RP2350。所读版本定义自由运行、单 ADC 依次转换及 FIFO 搬运行为。合成模型选择 ADC 输入 0、1、2，不给出可直接部署的 DMA 配置，不假定三路同时采样。",
+  "sources": [
+    {
+      "id": "ds",
+      "label": "RP2040 Datasheet Release 13 · §§4.9.2.2–4.9.2.5、FCS 与 FIFO 表 591–592",
+      "url": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf",
+      "date": "2026-11-19（PDF build 日期）"
+    },
+    {
+      "id": "sdk",
+      "label": "Pico SDK · 固定提交的 hardware/adc.h（BSD-3-Clause）",
+      "url": "https://github.com/raspberrypi/pico-sdk/blob/079c6f39023649b154152db30f1d781e884879bc/src/rp2_common/hardware_adc/include/hardware/adc.h",
+      "date": "SDK 2.3.1（文中使用固定提交）"
+    },
+    {
+      "id": "older",
+      "label": "Raspberry Pi Pico SDK · 勘误 PR #2806",
+      "url": "https://github.com/raspberrypi/pico-sdk/pull/2806",
+      "date": "2026-02-08（勘误合并）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / TWO COUNTERS",
+      "title": "ADC 在轮询，DMA 在数收到的字",
+      "paragraphs": [
+        "自由运行时，第一笔来自启动前 AINSEL 指定的输入；此后每次转换结束，AINSEL 转到 RROBIN 掩码的下一路。即使起始输入不在掩码里，第一笔仍来自起始输入。三路示例把起始设为 0、掩码设为 0x07；顺序就是 0、1、2 循环。",
+        "FCS.EN 让结果进入 FIFO；FCS.DREQ_EN 配合阈值产生 DMA 请求，RP2040 系统 DREQ 表给 ADC 的编号为 36。它只控制搬运。FIFO 字包含转换值和可选错误位，没有通道号。FCS.OVER 是写 1 清除的粘滞状态，不能指出具体丢了哪笔或一共几笔。"
+      ],
+      "sourceIds": [
+        "ds",
+        "sdk"
+      ]
+    },
+    {
+      "label": "02 / ONE HOLE",
+      "title": "少了一个结果，下一帧的三列仍会错开",
+      "formula": "真实通道 = 转换号 mod 3\n软件贴的通道 = 已接收结果号 mod 3\n两者的相位差 = 已丢结果数 mod 3",
+      "paragraphs": [
+        "取 48 MHz 理想 ADC 时钟、背靠背每次 96 周期，转换间隔为 2 µs，三次构成 6 µs 的轮询；同帧首末转换节拍相差 4 µs。这里用转换完成事件计数，不把它当孔径测量，也不把 DMA 的完成时刻当采样时刻。",
+        "在假定深度为 8 的合成例中，前八次结果（转换号 0–7）填满 FIFO，第九次（转换号 8，输入 2）到来时被丢弃，FIFO 仍保留前八字。此时搬运恢复，后续的转换号 9、10、11 顺利入队。软件收到的编号为 0、1、2、3、4、5、6、7、9、10、11……，第三组真实输入成了 0、1、0，下一组起会持续旋转成 1、2、0。"
+      ],
+      "sourceIds": [
+        "ds"
+      ]
+    },
+    {
+      "label": "03 / LIMITS AND RECOVERY",
+      "title": "用新一轮启动恢复通道身份",
+      "paragraphs": [
+        "Release 13 手册与固定 SDK 2.3.1 源码都给出 8 字深。旧 SDK 2.2.0 的注释还写 4 字，维护者在勘误 #2806 说明两颗芯片均为 8 字；RP2040 的 4 字是过时资料。本站未量测硬件，合成模型用实际文档的 8 字，也用假想的 4 字对照，验证错位机制不依赖容量。即使恰好丢三笔，通道标签相位恢复也不能补回一整轮样本和时间。",
+        "保守做法：将可能跨过溢出点的缓冲区标为无效，保存溢出证据，停止发布该代帧。暂停自由运行并等 CS.READY；确认 DMA 与软件不再并发取 FIFO，舍弃尾部，清理旧状态，重新明确 AINSEL 和掩码，先让新 DMA 就绪再开新轮询。检查粘滞位只能缩小受影响区间，不能倒推出首个丢样位置；具体驱动停机和寄存器写法须单独验证。"
+      ],
+      "sourceIds": [
+        "ds",
+        "sdk",
+        "older"
+      ]
+    },
+    {
+      "label": "04 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "以下是拟验证步骤，本站尚未执行。只在适合该板的低压台架上用三路稳定且可区分的输入。"
+      ],
+      "bullets": [
+        "冷启动多次，记录 AINSEL、掩码与第一组电平码，验证起始路和后续顺序。",
+        "先建立无溢出的基线，再受控暂停消费，记录 LEVEL、FULL、OVER 与实际搬运字数。",
+        "恢复消费但先不重启，检查电平码是否与按数组下标贴的通道标签错位；同时保留未溢出的对照。",
+        "重新开始采集，核对旧代被拒绝、新代第一个完整组来源正确，并复验不同搬运负载。"
+      ],
+      "sourceIds": [
+        "ds"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "DMA 又填满了，能直接信任新帧吗？",
+      "paragraphs": [
+        "练习：设只丢一字，后续没有再丢，推导后续三个完整组的标签；再把假设改为恰好丢三字，解释为什么位置标签恢复后还必须标记时间缺口。把 DMA 计数、采样序号和有效帧数分成三个指标。",
+        "与本站已有 RP2040 分数节拍案例相比，本例假定理想等间隔，重点是结果遗失后的通道身份；与 ADXL355 的读出证据案例相比，本例的 FIFO 无通道标签。本文只用原理释义、链接和原创算例，未复制手册图表（Release 13 文档许可为 CC BY-ND 4.0）。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["rpi-rp2040-round-robin-overflow"] = {
+  "problem": "三路轮询的 DMA 缓冲区填满后，按下标贴出的通道标签仍可能错位。",
+  "method": "区别转换号和接收号，先查 FIFO 溢出状态，再用已知起始通道开新一轮。",
+  "boundary": "手册给出 8 字深；本站只验证合成事件，未测硬件最大可服务间隔。",
+  "takeaway": "缺少通道标签时，少收到一笔就会错开后续相位；重新分组不能自己找回边界。"
+};
+
+// Append original ADC injected context queue case.
+window.SensorCases.push({
+  "id": "st-g474-injected-context-queue",
+  "maker": "STMicroelectronics",
+  "title": "三次定时触发，为什么第三路没有采到？",
+  "subtitle": "STM32G474RE · ADC 注入转换的两级上下文队列",
+  "question": "一帧三个采样窗口分别需要 A、B、C。定时器三次都准时，为什么第三个窗口仍可能空着，或者又采了一遍 B？",
+  "summary": "两个队列位置装的是采样配置，不是结果。向满队列写入第三项会被忽略，空队或重用上一项取决于 JQM。",
+  "published": "2025-03-14",
+  "publicationLabel": "参考手册 Rev 9 修订日期",
+  "revision": "STM32G474RE · ADC1；RM0440 Rev 9 §§21.4.20–21.4.21、表 67、图 99–102；另核对 ES0430 Rev 10 §§2.7.1–2.7.2。",
+  "verified": "2026-11-30",
+  "evidence": "厂商参考手册与勘误 + 本站原创合成时序验证",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "仅讨论所引版本的 ADC1 独立注入组：JQDIS=0、JAUTO=0、JDISCEN=0，三个上下文各一项且使用同一外部触发。例中时刻为合成，未给定 PWM、DMA 或可直接烧录的配置，不当作同步采样。",
+  "sources": [
+    {
+      "id": "rm",
+      "label": "ST RM0440 Rev 9 · 表 67、§21.4.21、图 99–102",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf",
+      "date": "2025-03-14（修订表）"
+    },
+    {
+      "id": "es",
+      "label": "ST ES0430 Rev 10 · ADC 注入队列勘误 §§2.7.1–2.7.2，pp. 14–15",
+      "url": "https://www.st.com.cn/resource/en/errata_sheet/es0430-stm32g471xx473xx474xx483xx484xx-device-errata-stmicroelectronics.pdf#page=14",
+      "date": "2026-11-02（Rev 10 修订表）"
+    },
+    {
+      "id": "doc",
+      "label": "ST STM32G4 文档索引 · 核对当前勘误编号和版次",
+      "url": "https://www.st.com/en/microcontrollers-microprocessors/stm32g4-series/documentation.html",
+      "date": "滚动更新，核验时列 Rev 10"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / QUEUE CONTENT",
+      "title": "两个 JSQR 条目放的是下一次怎么采",
+      "paragraphs": [
+        "一次写入 ADC_JSQR 定义一个上下文：触发源与边沿（JEXTSEL、JEXTEN）、序列长度（JL）和各序位通道（JSQx）。在使能上下文队列时，ST 定义最多两项。注入序列结束后才轮换到下一项；读取 JSQR 看到的是当时活动项，不是队列全景，也不是上一次结果的通道标签。",
+        "RM0440 表 67 对 ADC1/2 注入组列出 JEXTSEL=0 对应 TIM1_TRGO、1 对应 TIM1_CC4。例子让三项都使用同一个已验证触发源，只更换通道。表映射不定义比较相位和周期，还要核对实际 TIM1 事件来源、计数方向、预装载和启动次序。"
+      ],
+      "sourceIds": [
+        "rm"
+      ]
+    },
+    {
+      "label": "02 / FULL THEN EMPTY",
+      "title": "提前写第三项，可能比稍后补写更糟",
+      "formula": "合成窗口：10 / 30 / 50 µs\nA 完成：14 µs；B 完成：34 µs\n推荐的模型补写时刻：16 µs，在 A 完成之后且留在 B 完成之前",
+      "paragraphs": [
+        "在第一个窗口之前写入 A、B。若在 12 µs 写入 C，A 尚未完成，队列仍满。按手册这次写入被忽略并置 JQOVF，原队列不变。定时器继续产生同样的三个触发，不代表 C 已排入队列。",
+        "如果不重试，JQM=1 时前两项用完，50 µs 触发被忽略；JQM=0 保留最新活动的 B，第三次仍按 B 执行。在 JQM=1 的合成正常案例，16 µs 补 C，三个完成项才是 A、B、C。JQOVF 报告配置写入溢出，不证明数据寄存器拿到了哪个通道。"
+      ],
+      "sourceIds": [
+        "rm"
+      ]
+    },
+    {
+      "label": "03 / TIMING BUDGET",
+      "title": "序列完成、空队补写和结果归属分别验收",
+      "paragraphs": [
+        "这张时序表假定一项从触发到结束需 4 µs，包括示例中的全部采样和转换占用，时钟与采样孔径并未实测。实际应按 ADC 时钟、采样周期、分辨率、转换与同步延迟算边界，再测补写最坏延迟和余量。一次序列含三路时是顺序转换，不能复用这里的三次独立触发口径。",
+        "ES0430 Rev 10 §§2.7.1–2.7.2 对 Z/Y/X 硅片列出两条限制：JQDIS=0、JQM=0 时，序列完成后改变注入触发源或极性，可能不等触发先转换；刚完成时写入比前一项更长的新上下文，可能合并上下文并漏掉前一序列。此模型固定触发源、极性和单项长度，没有覆盖这两条异常条件。核对实际 REV_ID；如改为多 ADC，还要另核 §2.7.11 的采样及逐次逼近重叠条件。"
+      ],
+      "sourceIds": [
+        "rm",
+        "es",
+        "doc"
+      ]
+    },
+    {
+      "label": "04 / BENCH ACCEPTANCE",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "以下清单本站尚未执行。先固定可区分且在合法范围内的输入与采样条件，不在控制闭环上首次试验。"
+      ],
+      "bullets": [
+        "把触发源、边沿、JSQR 写入时刻、JQM 和硅片版次留在同一份记录中。",
+        "记录定时器事件、JQOVF 和 JEOS，在下一结果覆盖前读取 JDR1；观察标记与真正孔径分开表述。",
+        "在合成时序对应的满队和空队场景核对 A、B、C 身份，对照同一时序下及时补写一组。",
+        "在真实负载复核最晚补写时间、第三路有效性以及下一轮首路；按实测结果再决定换队列或改采样架构。"
+      ],
+      "sourceIds": [
+        "rm",
+        "es"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "为什么三次中断不等于采齐三路？",
+      "paragraphs": [
+        "练习：人为不补 C，比较 JQM 两种模式的有效结果数、通道集合和定时器事件数。用已知未溢出的 A、B、C 对照，说明为什么软件不能按第三个结果的到达次序给它标为 C。",
+        "本例不同于已有的 H503 停转换误写和 G474 HRTIM 后分频案例：关注运行中配置队列的入队时序。只使用手册释义、原始链接和本站合成数据，不复用厂商图表或驱动代码。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["st-g474-injected-context-queue"] = {
+  "problem": "定时器三个窗口都到了，注入上下文仍可能没装入第三路。",
+  "method": "分别记录队列写入、完成与触发，按 JQM 判断空队与上个配置重用。",
+  "boundary": "针对 STM32G474RE 注入组与指定手册；只验证合成时序，未测试台架和厂商勘误。",
+  "takeaway": "事件数相等不能证明通道齐全，先核实结果属于哪一项配置。"
+};
+
+// Append original pseudo-differential range and offset code case.
+window.SensorCases.push({
+  "id": "st-g474-pseudodiff-common-mode",
+  "maker": "STMicroelectronics",
+  "title": "同样是 60 mV 差分，为什么只有一组能按规格采？",
+  "subtitle": "STM32G474RE · 伪差分 ADC 的共模窗口和结果编码",
+  "question": "当两根线都在 0 到 3.3 V 之间，且减出来是同一个数，能否直接连接伪差分 ADC？",
+  "summary": "先检查两个引脚，再检查两者均值。落在引脚范围内，不代表共模满足差分转换规格。最后才把 12 位原码解释为差分电压。",
+  "published": "2026-11-03",
+  "publicationLabel": "厂商索引列出日期",
+  "verified": "2026-11-30",
+  "revision": "STM32G474RE；ST AN6606 Rev 1（封面 2026-10，索引 2026-11-03）、DS12288 Rev 6（p. 138 ADC 特性）",
+  "evidence": "厂商应用笔记与数据手册 + 本站原创合成电压/编码验证",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "driver",
+    "adc",
+    "error"
+  ],
+  "conditions": "仅讨论所引手册版本的 STM32G474RE 且 VREF−＝VSSA＝0 V、VREF+＝3.3 V、12 位右对齐、不启用加偏移或过采样时的理想解释。四组静态值为合成，不给出引脚接线、采样触发或寄存器配置。",
+  "sources": [
+    {
+      "id": "an",
+      "label": "ST AN6606 Rev 1 · §§1.1–1.3、1.5–1.7 伪差分输入与编码",
+      "url": "https://www.st.com/resource/en/application_note/an6606-introduction-to-adc-pseudodifferential-mode-on-stm32-mcus-stmicroelectronics.pdf",
+      "date": "2026-10（封面月份）"
+    },
+    {
+      "id": "ds",
+      "label": "ST DS12288 Rev 6 · STM32G474 ADC 电气特性，p. 138",
+      "url": "https://www.st.com/resource/en/datasheet/stm32g474re.pdf#page=138",
+      "date": "Rev 6，2021-11（厂商发布记录）"
+    },
+    {
+      "id": "idx",
+      "label": "ST STM32G4 文档索引 · AN6606 版本与登记日期",
+      "url": "https://www.st.com/en/microcontrollers-microprocessors/stm32g4-series/documentation.html",
+      "date": "AN6606 Rev 1 索引登记 2026-11-03"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / TWO LIMITS",
+      "title": "两个引脚和它们的平均值，都必须过线",
+      "formula": "Vdiff = Vp − Vn；Vcm = (Vp + Vn)/2\nVREF− = 0 V，VREF+ = 3.3 V\nDS12288 的差分共模：1.65 V ± 0.18 V → 1.47 到 1.83 V",
+      "paragraphs": [
+        "在对应引脚支持差分并正确设置的前提下，先分别验 Vp 与 Vn 是否处于转换电压范围，再验证平均值是否处于共模窗口。共模窗口不等于模拟引脚绝对最大额定值。"
+      ],
+      "sourceIds": [
+        "ds",
+        "an",
+        "idx"
+      ]
+    },
+    {
+      "label": "02 / SAME DIFFERENCE",
+      "title": "同样的 60 mV，不能同时承诺有效结果",
+      "paragraphs": [
+        "合成 A：1.68/1.62 V，差分 +60 mV，共模 1.65 V，两种范围检查都通过。合成 B：2.68/2.62 V，差分也为 +60 mV，但共模 2.65 V，已超窗口；不对 B 报出有效 ADC 码。",
+        "加一个反向输入 C：1.62/1.68 V，共模仍为 1.65 V，差分符号相反。再看 D：3.31/−0.01 V，平均刚好 1.65 V，但两个引脚越出转换范围，仍然不合格。D 只做算术，不接实物。"
+      ],
+      "sourceIds": [
+        "ds"
+      ]
+    },
+    {
+      "label": "03 / RAW CODE",
+      "title": "零差分在半刻度，不是全零",
+      "formula": "理想未取整 C = 2048 × (1 + Vdiff / 3.3 V)\n1 个差分码步 = 6.6 V / 4096 ≈ 1.611 mV\n零差分约 2048；A 约 2085；C 约 2011",
+      "paragraphs": [
+        "将差分结果按无符号原码读取，再围绕半刻度解释符号；例如直接把 2085 当 12 位二补码会得到错误方向。码值是理想值的就近近似，不宣称转换量化约定、偏置或器件误差在真实输入上恰好如此。"
+      ],
+      "sourceIds": [
+        "an"
+      ]
+    },
+    {
+      "label": "04 / MEASUREMENT",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。先确认每个采样对的引脚、源阻抗、实际参考和采样时间；以下不包含超出引脚或共模规格的实物试验。"
+      ],
+      "bullets": [
+        "用足够低阻、可设定的输入源或受控前端，在合法范围内测近零、正差分和负差分。",
+        "在合法窗口内，小幅改变共模而保持已知差分；分别测两根引脚和参考，不只记相减结果。",
+        "同时保存原始 ADC_DR、分辨率与对齐方式，校验软件符号和增益口径；采样切换时另查前端建立。",
+        "如信号共模超窗，先处理偏置、输入缓冲或差分前端，再复测；不要用两点标定掩盖越界。"
+      ],
+      "sourceIds": [
+        "an",
+        "ds"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "把 −60 mV 放回原码和共模两张表",
+      "paragraphs": [
+        "把 A 两线对调，先验共模，再从近似原码 2011 代回公式：结果约 −59.6 mV。若把 A 两线同时抬高 1 V，即使减法仍是 60 mV，也不能沿用 A 的 ADC 预期。",
+        "本文只链接官方资料并给原创算例，不转载厂商图表、不实测 CMRR，也不把某系列规格外推到其他 MCU 或电源条件。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["st-g474-pseudodiff-common-mode"] = {
+  "problem": "两根输入都没超转换电压，差分还可能因共模超窗而不受保证。",
+  "method": "先验单端范围和共模，再按半刻度解释原码，用同差分不同共模做对照。",
+  "boundary": "只针对指定 STM32G474RE 条件和合成算例，未上板或量测抑制比。",
+  "takeaway": "先确认两根线与共模都合规，再把无符号原码换算成有符号毫伏值。"
+};
+
+// Append original PWM-relative PTG phase-grid example.
+window.SensorCases.push({
+  "id": "dspic33ak-ptg-phase-burst",
+  "maker": "Microchip",
+  "title": "两轮 ADC 突发，为什么只多出一个采样相位？",
+  "subtitle": "dsPIC33AK128MC106 · PWM→PTG→ADC 的跨周期相位叠加",
+  "question": "同一 PWM 波形分两轮各取 25 点，第二轮晚 1 µs，一定能把 1 µs 的采样网格加密吗？",
+  "summary": "把两轮折回同一个 PWM 周期再比较采样相位。整步偏移主要会重复旧点，接近半步才会填补窗口内部的空位。",
+  "published": "2025-03",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-01",
+  "revision": "dsPIC33AK128MC106；Microchip DS70005539 Rev C，§§26.1、26.5.2–26.5.2.1",
+  "evidence": "厂商数据手册中的示例 + 本站原创整数纳秒模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "driver",
+    "error"
+  ],
+  "conditions": "仅针对所读手册版本。厂商例采用 50 µs PWM 周期和 125 MHz PTG 时钟，同一 ADC1 的两个逻辑通道由同一请求触发，使用通道中断收集。后文折叠模型只使用名义定时器设定，不模拟 ADC 采样、转换和任一外设或 ISR 的实际传播延迟。",
+  "sources": [
+    {
+      "id": "route",
+      "label": "Microchip §26.1 · PTG 输入与输出路由",
+      "url": "https://onlinedocs.microchip.com/oxy/GUID-04B5982F-17EC-4A6E-B7FE-72DF0A5463B9-en-US-3/GUID-FB1F20A4-94F6-4C68-823A-224D8304F88F.html",
+      "date": "2025-03（DS70005539 Rev C 修订历史）"
+    },
+    {
+      "id": "phase",
+      "label": "Microchip §26.5.2 · 跨周期交错目标",
+      "url": "https://onlinedocs.microchip.com/oxy/GUID-04B5982F-17EC-4A6E-B7FE-72DF0A5463B9-en-US-3/GUID-3D0D90F3-8728-4D29-9B5A-BF7E24003125.html",
+      "date": "2025-03（DS70005539 Rev C 修订历史）"
+    },
+    {
+      "id": "program",
+      "label": "Microchip §26.5.2.1 · 触发序列、时钟与通道示例",
+      "url": "https://onlinedocs.microchip.com/oxy/GUID-04B5982F-17EC-4A6E-B7FE-72DF0A5463B9-en-US-3/GUID-2E7D8299-10C4-41E3-93E4-B342F314E533.html",
+      "date": "2025-03（DS70005539 Rev C 修订历史）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / ROUTE",
+      "title": "每个 PWM 周期给一条起跑线",
+      "paragraphs": [
+        "厂商示例用 PWM1 的 PG1TRIGA 比较事件作为 ADC Trigger 2 来源，进入 PTG 输入 0。起始相位与比较值在示例中都设为零；PTG 每轮重新等这条事件，从它计时。PTG 的输出 12 映射到 ADC TRGSRC 30，示例让 ADC1 的逻辑通道 0 和 1 都选择这个源。这是同一请求，不是两个可独立错相的通道事件，也不等于两通道的模拟采样孔径重合。"
+      ],
+      "sourceIds": [
+        "route",
+        "program"
+      ]
+    },
+    {
+      "label": "02 / COUNT",
+      "title": "每轮 25 个请求，第二轮改的是首延时",
+      "paragraphs": [
+        "示例先用一个定时器等首延时，再用另一个定时器给一轮内的请求留间隔。先走一次再回跳 24 次，得到 25 个请求；下一轮首延时从标注的 5 µs 增到 6 µs，之后恢复。125 MHz 的理想时钟步长为 8 ns。指令执行、硬件路由及等待逻辑均可能改变实际边沿间隔，不能直接从定时器装入值承诺测量波形。"
+      ],
+      "sourceIds": [
+        "phase",
+        "program"
+      ],
+      "formula": "模型：A[n] = 5000 + 1000n ns；B[n] = A[n] + Δ；n = 0…24"
+    },
+    {
+      "label": "03 / FOLD",
+      "title": "把两轮都对齐到各自的 PWM 起点",
+      "paragraphs": [
+        "令 Δ=1000 ns：A 相位 5…29 µs，B 相位 6…30 µs。两个列表有 24 个交点，50 个请求只占 26 个相位，窗口内部仍每隔 1 µs 一个点。这里是理想模型的结果，不能拿来判断厂商实物的边沿是否精确重合。",
+        "换成合成的 Δ=496 ns（62 个 8 ns 步长），会有 50 个相位，内部相邻点交替相隔 496/504 ns。只是在重复波形的窗口里增加相位密度；各轮仍按原间隔采样，单次变化无法靠拼接重建。准确 0.5 µs 也不是 8 ns 网格上的整数倍。"
+      ],
+      "sourceIds": [
+        "phase",
+        "program"
+      ]
+    },
+    {
+      "label": "04 / CHECK",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。触发参考、模拟采样孔径（采样保持锁定信号的时刻）、转换完成、结果被 ISR 读取要分别记录。"
+      ],
+      "sourceIds": [
+        "route",
+        "program"
+      ],
+      "bullets": [
+        "先用同一 PWM 事件作为相位零点，确认启动及稳态时钟和每轮 25 次请求，分开记录首延时与步间隔。",
+        "实测两路是否各得到 25 条、是否有漏样和重复；核实 ADC 核仲裁、输入建立及最坏转换占用时间是否满足相邻请求。",
+        "ISR 的 GPIO 只标软件响应。若核验模拟相位，用已知重复激励和实际 ADC 数据交叉确认；勿把不同 PTG/PPS 输出当作等延时复制。",
+        "若需要一个 PWM 周期内三路不同相位，逐路查可用的直接 PWM/触发源、结果顺序和缓冲占用。PTGO12 只有一个直接 ADC 源；为 DMA 或其他型号重新验证路由与勘误。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "改成恰好半步，跟单轮加速分别验证",
+      "paragraphs": [
+        "在纸上取 500 ns 的理想偏移，写出前两轮的前四个折回相位，再数完整两轮的不同点。答案是均匀 500 ns 网格、共 50 个不同相位。再假设第二轮波形突然变化，说明为什么两轮混排会让结果看似高采样率却不再代表同一条波形。",
+        "手册与示例版权归 Microchip。本站链接原文，未转载代码或图，未运行固件；500 ns 和 496 ns 只用于原创练习，不能作为可直接写入硬件的配置。"
+      ],
+      "sourceIds": []
+    }
+  ]
+});
+window.SensorCaseOverviews["dspic33ak-ptg-phase-burst"] = {
+  "problem": "请求数量翻倍，折回一个 PWM 周期后相位可能大量重叠。",
+  "method": "每轮按 PWM 事件对齐，分别验首延时、间隔、不同相位的数量与 ADC 结果归属。",
+  "boundary": "相位叠加要求输入随 PWM 重复；未实测；整数模型不含 PTG 指令延迟、ADC 仲裁或电路建立。",
+  "takeaway": "先数不同的相位，再谈加密；要观察单次变化，就在一轮内真实加快采样。"
+};
+
+// Append original BCTU FIFO provenance exercise.
+window.SensorCases.push({
+  "id": "nxp-s32k344-bctu-fifo-identity",
+  "maker": "NXP",
+  "title": "ADC 通道顺序都对，怎么还会漏掉整组采样？",
+  "subtitle": "S32K344 · BCTU 顺序列表、FIFO 水位与采样组归属",
+  "question": "FIFO 里每条记录都按 P0、P1 交替，能确认每次定时器触发都留下了两条结果吗？",
+  "summary": "水位告诉软件什么时候读，通道标签告诉软件读到什么；要核验有无整组丢失，还需要同一统计窗口内的独立触发证据。",
+  "published": "2024-01",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-02",
+  "revision": "S32K344 · MCSPTE1AK344 六步霍尔示例文档 0_1、RTD 3.0.0；S32K3xx ADC/BCTU/TRGMUX 培训（2024-02）",
+  "evidence": "厂商公开配置与寄存器说明 + 本站原创丢失模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug",
+    "error"
+  ],
+  "conditions": "针对所读示例版本的 FIFO1 中断路径。合成的 100 µs 周期用于对账练习；不代表示例的 eMIOS 时间基准、转换间隔、ADC 孔径或中断最坏延时。移植需复查目标版本的触发映射、忙时行为与数据出口。",
+  "sources": [
+    {
+      "id": "demo",
+      "label": "NXP · MCSPTE1AK344 六步霍尔示例，PDF 第 24 页",
+      "url": "https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/S32K%40tkb/191/1/MCSPTE1AK344%20-%206-step%20hall.pdf#page=24",
+      "date": "2024-01（初版 0_1）"
+    },
+    {
+      "id": "training",
+      "label": "NXP · S32K3xx RTD 培训，ADC FIFO 结果寄存器",
+      "url": "https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/S32K/46171/1/S32K3_RTD_Training_ADC_BCTU_TRGMUX.pdf#page=30",
+      "date": "2024-02（封面日期）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / ROUTE",
+      "title": "一次 eMIOS 触发，ADC0 先采 P0 再采 P1",
+      "paragraphs": [
+        "示例选用 BCTU_EMIOS_0_3，配置 BCTU 启动 ADC0 双条目列表：P0 测直流母线电流，P1 测母线电压并结束列表。P0 转换结束后才做 P1；两个结果依次写入 FIFO1。相同的启动事件可以驱动整张列表，两个模拟采样时刻仍需分开考虑。"
+      ],
+      "sourceIds": [
+        "demo"
+      ]
+    },
+    {
+      "label": "02 / WATERMARK",
+      "title": "水位通知只反映 FIFO 的存量",
+      "paragraphs": [
+        "按示例描述，FIFO1 放入两条结果后达到通知条件，回调按当前计数持续取出结果。软件响应若延迟，读取边界可能与采样组边界错开；不能用一次回调代替一个触发周期。",
+        "FIFO 结果可带触发源、ADC 实例和通道标签。相同定时器源重复触发时，源标签仍相同。要改成 DMA，先核实实际搬运宽度与字段是否保留。"
+      ],
+      "sourceIds": [
+        "demo",
+        "training"
+      ]
+    },
+    {
+      "label": "03 / ACCOUNTING",
+      "title": "少一整组，剩下的标签照样交替",
+      "paragraphs": [
+        "合成输入：0、100、200 µs 各触发一次，每次应得到 P0、P1。假设丢掉中间两条，读到 P0、P1、P0、P1，顺序检查仍通过。若只丢中间 P1，未过滤的结果里会出现相邻两个 P0。",
+        "用独立触发计数和完整排空后的结果计数对账，可发现少了两条；总数本身不能定位是哪一组，也不能区分触发未受理、FIFO 溢出或软件丢弃。对账窗口必须同起同止，并扣清前一窗口残留和在途转换。"
+      ],
+      "sourceIds": [
+        "demo",
+        "training"
+      ],
+      "formula": "模型：N预期 = 3 × 2 = 6；N读出 = 4；缺口 = 2 条"
+    },
+    {
+      "label": "04 / CHECK",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。分别记录触发边界、转换结果和软件读取，必要时用已知模拟激励检验两个通道的采样孔径。"
+      ],
+      "sourceIds": [
+        "demo",
+        "training"
+      ],
+      "bullets": [
+        "先停触发并清空旧结果，再建立采集窗口；结束时先停止新触发，等待在途转换完成并排空 FIFO，再对账。",
+        "用独立捕获或计数器记录窗口内源事件，同时记录可用的硬件接受、溢出和结果计数；区分源发生与转换接受。",
+        "仅用回调 GPIO 观察服务延迟。核查 P0 建立与转换、P1 建立与转换及余量；另核查最坏服务延迟期间是否会耗尽 FIFO 空位。",
+        "若改成三路或并行 ADC，重查触发路由、目标掩码、各通道采样时刻、结果排序和组标识；不能沿用这里的双条目和水位假设。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "删掉跨组的两条，再做一次对账",
+      "paragraphs": [
+        "从原序列删掉第一组的 P1 和第二组的 P0，剩下的仍是 P0、P1、P0、P1。即使知道恰好缺两条，也不能据此恢复两条的所属组。若要求逐组恢复或报错，需要可关联到结果的独立事件序号、时间或组标识，并验证它在故障时仍有效。",
+        "NXP 原文版权归原权利人；本站链接原文、不转载图或代码。丢失示例为合成推演，未发现或声称原厂项目有这种故障。"
+      ],
+      "sourceIds": []
+    }
+  ]
+});
+window.SensorCaseOverviews["nxp-s32k344-bctu-fifo-identity"] = {
+  "problem": "通道标签一直按正确顺序交替，仍可能漏掉整组采样结果。",
+  "method": "把源事件和出队结果放在同一窗口内独立计数，再查异常发生在哪一级。",
+  "boundary": "适用于所述顺序采样模型；计数只能检测缺口，不能恢复组归属；未实物复现。",
+  "takeaway": "标签查来源，水位管通知，同一个窗口对账才能查缺口。"
+};

@@ -271,3 +271,60 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 - Route: `#case/adi-adxl355-fifo-read-clear-evidence`. Rev. D (2025-06), pp.29,31–32,37.
 - Distinguishes axis entries, XYZ groups, read-to-clear evidence, and mixed-generation direct reads. The 32 ms arithmetic is data capacity, never a guaranteed service deadline.
 - Run `node adxl355-fifo-evidence.test.cjs` and every existing `*.test.cjs`. Only original synthetic event models and site checks; no candidate code or hardware execution.
+
+## RT1062 ADC_ETC mixed-aperture budget (verified 2026-11-20)
+
+- `#case/nxp-rt1062-adc-etc-aperture-budget`: shared PWM trigger, sequential slots inside each ADC chain, separate quiet-window and frame-delivery margins.
+- Sources: January 2024 NXP PMSMRT1060B Rev. 0 (two slots per ADC, completion interrupt); July 2022 PMSMRT1060 Rev. 0 (older documented RT1060 PWM-to-XBARA1 signal route, EVKB listed as a supported board); separately versioned MCUXpresso SDK single-input PIT/eDMA example. The 2+1 schedule is synthetic, not the vendor setup.
+- Current RM text was not accessed; no exact current initialization, register map, dual-chain DMA transfer, firmware or board reproduction is claimed.
+- Run `node rt1062-aperture.test.cjs` alongside the existing `*.test.cjs` suites. Prior cases, overviews, styling, navigation and hand-controlled learning status are preserved.
+
+## RP2040-E11 code-density diagnostics (verified 2026-11-21)
+
+- Route: `#case/rpi-rp2040-e11-code-density`. Vendor-authored RP2040 build 3184e62-clean (2025-02-20), E11, and ADI AN-835 ramp histogram method.
+- Original four-code fixtures distinguish coherent sampling skips from effectively zero code width; two endpoint calibrations do not prove internal linearity.
+- Run `node rp2040-e11-code-density.test.cjs` and the existing test suite. No hardware, vendor code execution, or new register mapping.
+
+## ADI CN-0608 bridge reference plane (verified 2026-11-22)
+
+- Route: `#case/adi-cn0608-bridge-reference-plane`. ADI CN-0608 Rev. 0 (PDF September 2026, landing page September 14) and AD4170-4 Rev. A; separates source-end vs bridge-end ratio and first valid samples after excitation resumes.
+- The DC divider and unequal first-order settling examples are original synthetic calculations, not a silicon response model or bench result.
+- Run `node cn0608-bridge-ratio.test.cjs` and all preexisting suites. All earlier cases and overviews, lessons and UI runtime remain unchanged.
+
+### STM32G474RE HRTIM postscaler restart phase
+
+- Route: `#case/st-g474-hrtim-postscaler-restart`. RM0440 Rev 9 confirms an illustrative Timer A period → HRTIM trigger 1 → ADC1 regular route and the difference from the injected selector. The 2023 STM32G474RE community observation and ST employee answer describe residual postscaler phase after stop/start; GPIO markers are not aperture measurements. ES0430 Rev 10 distinguishes separate HRTIM update and burst-mode caveats.
+- Original event model sweeps all 12 residual phases; identical steady interval does not constrain the first eligible event after restart. No device, vendor code, or circuitry was run. Existing navigation, styles, lesson behavior and case order are unchanged.
+- Run `node --test` to verify case routes, data, render harness and the independent event-count example.
+
+### 补充测量案例
+
+- [RLS MS10：热固定点、重归零与比例误差](#case/rls-ms10-thermal-datum)
+- [Renishaw RLE：有符号的测量线与阿贝误差](#case/renishaw-rle-abbe-reference-lines)
+
+两篇均为待学习；合成模型通过不代表现场安装已验证。
+
+### RP2040 round-robin FIFO overflow (verified 2026-11-28)
+
+- Route: `#case/rpi-rp2040-round-robin-overflow`. Release 13 datasheet and pinned SDK, with the old SDK documentation error traced to the maintainer correction.
+- Original 4- and 8-entry models check DMA index rotation, sticky evidence, whole-frame loss and explicit restart. Run `node --test`; no hardware or vendor code was executed.
+
+### STM32G474 injected context queue (verified 2026-11-29)
+
+- Route: `#case/st-g474-injected-context-queue`. RM0440 2-slot configuration queue, ignored writes, and the two empty/retention policies.
+- Original three-window event test only; no embedded code, vendor code or hardware was run.
+
+### STM32G474 pseudo-differential input (verified 2026-11-30)
+
+- Route: `#case/st-g474-pseudodiff-common-mode`. Check per-pin bounds, common-mode and the 12-bit midpoint separately. Synthetic cases only.
+- Corrected the injected context queue source to ES0430 Rev 10 and distinguished the two errata from the single-entry, fixed-trigger model.
+
+### dsPIC33AK PTG cross-cycle sampling (verified 2026-12-01)
+
+- Route: `#case/dspic33ak-ptg-phase-burst`. DS70005539 Rev C §§26.1 and 26.5.2–26.5.2.1. Nominal integer phase grids only; two phases on different PWM cycles do not increase single-cycle sampling bandwidth.
+- Run `node --test dspic-ptg-phase-burst.test.cjs` and all existing tests. No vendor code execution or hardware test.
+
+### S32K344 BCTU FIFO result provenance (verified 2026-12-02)
+
+- Route: `#case/nxp-s32k344-bctu-fifo-identity`. NXP RTD 3.0.0 board demo, ADC0 P0 → P1 → FIFO1, plus manufacturer training. The deletion/count model is synthetic, not a test of the board, DMA or silicon.
+- Run `node --test s32k344-bctu-fifo.test.cjs` and existing tests.
