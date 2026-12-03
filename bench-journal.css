@@ -125,3 +125,68 @@ input[type=range]::-moz-range-thumb {border-color:var(--panel)}
 }
 /* The timing scope uses its own fixed channel inks, like the acquisition plots. */
 #timing-plot {background:#10383b;border:1px solid #21494c;border-radius:3px}
+
+/* Measurement atlas: one feature spread followed by the experiment index. */
+:root {color-scheme:light;--bg:#fff;--panel:#fff;--panel2:#f5f4f0;--ink:#171b22;--muted:#47505a;--faint:#616a74;--line:#dadce0;--green:#75512e;--green-dark:#f5eee4;--orange:#9c5328;--strong-line:#92795d;--on-accent:#fff;--first-hover:#533718;--blue:#245b80}
+.site-header {min-height:75px}
+.brand-mark {border-radius:2px;background:#242831}
+main {max-width:1320px}
+.hero {grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(25px,6vw,92px);padding-block:clamp(34px,5vw,72px);align-items:center}
+.hero h1,.section-head h2,.page-head h1,.reading h2,.timing-preview h2,.path-preview h2 {font-family:var(--sans);font-weight:800;letter-spacing:-.05em}
+.hero h1 {font-size:clamp(46px,5.2vw,78px);line-height:1.18}
+.hero .intro {font-size:clamp(15px,1.4vw,19px);line-height:1.75}
+.eyebrow:before,.instrument:before,.instrument:after,.knob {display:none}
+.primary {background:#292c33;border-color:#292c33}
+.primary:hover {background:#4a3d31}
+.hero .primary {font-size:15px;min-height:50px}
+.hero .text-link {font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.instrument,.plot-wrap,#timing-plot {--green:#79512c;--muted:#47505a;--faint:#535c65;--orange:#9c5328;color:var(--ink);background:white;border-color:var(--line);border-radius:0;box-shadow:none}
+.instrument {padding:13px 0 0;border:0;border-block:1px solid var(--line)}
+.instrument-top {color:var(--muted);margin:0;padding:0 6px 12px}
+.scope {background:#fff;border:0;border-radius:0;padding:0}
+.scope path[stroke="#31432f"],.chart-grid {stroke:#e0e3e6}
+.scope path[stroke="#62735a"],.scope path[stroke="#7e956a"] {stroke:#838c96}
+.scope .hero-sweep {stroke:#8b5b32;stroke-width:3.25px}.scope .hero-sample {fill:#8b5b32}
+.scope path[stroke="#e7b17a"] {stroke:#a26332}
+.scope text[fill="#e7b17a"],.scope text[fill="#a6b3a7"] {fill:#505963}
+.instrument-readout {border-top:1px solid var(--line);padding:10px 8px 0;justify-content:flex-start;gap:24px}
+.instrument-caption {padding:0 8px;margin-top:0}
+.motion-button {color:var(--muted)}
+.chart-axis,.chart-label {fill:#4b5663}
+.chart-signal {stroke:#855a35}
+.plot-wrap circle[fill="#c2efad"],#timing-plot [fill="#c2efad"] {fill:#855a35}
+#timing-plot [stroke="#c2efad"] {stroke:#855a35}
+#timing-plot [fill="#e7b17a"],.plot-wrap [fill="#e7b17a"] {fill:#9c5328}
+#timing-plot [fill="#a6cce2"] {fill:#375f84}
+#timing-plot [fill="#a6b3a7"] {fill:#47505a}
+#timing-plot [fill="#31452a"] {fill:#ded5c8}
+#timing-plot [stroke="#344239"] {stroke:#b1b6ba}
+.principles {background:#f5f4f0;padding:12px 18px}
+.lesson-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:0;gap:1px;background:var(--line);border:1px solid var(--line)}
+.lesson-row {background:white;padding:18px;align-items:start;min-height:174px;grid-template-columns:minmax(0,1fr) 15px;gap:7px}
+.lesson-row:hover {padding-inline:18px;background:#f8f6f1}
+.lesson-row>div:first-of-type {grid-column:1/-1}
+.lesson-mini {display:none}
+.lesson-num {font-size:13px}
+.lesson-badge {grid-column:1;grid-row:auto;margin:0;align-self:end}
+.row-arrow {grid-column:2;grid-row:1;font-size:16px;color:var(--green);line-height:1.25}
+.lesson-row h3 {font-size:19px}
+.lesson-row p {font-size:14px}
+@media(max-width:760px) {
+  .hero {grid-template-columns:minmax(0,1fr);gap:24px;padding-block:28px 23px}
+  .hero h1 {font-size:clamp(37px,9.2vw,64px);margin-bottom:13px}
+  .hero .primary {min-height:45px}
+  .hero .intro {margin-bottom:14px}
+  .instrument {width:100%}
+  .lesson-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lesson-row {display:grid;padding:13px;min-height:143px}
+  .lesson-row:hover {padding-inline:13px}
+  .lesson-row h3 {font-size:16px}
+  .lesson-row p {font-size:13px;line-height:1.6}
+  .principles {padding-inline:10px}
+}
+
+@media(min-width:960px) {
+  .hero {padding-block:clamp(38px,4vw,54px)}
+  .principles + .section {padding-top:clamp(44px,5vw,66px)}
+}
