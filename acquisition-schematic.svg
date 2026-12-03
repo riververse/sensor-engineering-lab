@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="55" viewBox="0 0 168 55" fill="none">
+<title>采样保持等效电路示意</title>
+<g stroke="#315889" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="8" cy="17" r="2.8"/><path d="M11 17h16m0-4h20v8H27zM47 17h15m6-1 21-11"/>
+<circle cx="65" cy="17" r="2.4"/><circle cx="94" cy="17" r="2.4"/>
+<path d="M97 17h55m-35 0v11m-12 1h24m-24 5h24m-12 1v9m-9 1h18m-15 4h12m-9 4h6"/>
+<circle cx="156" cy="17" r="2.8"/><circle cx="117" cy="17" r="2.1" fill="#315889"/></g>
+</svg>
