@@ -1,0 +1,23 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const window={};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'engineering-cases.js'),'utf8'),{window});
+const id='ti-ads131m04-fifo-restart-budget',item=window.SensorCases.find(x=>x.id===id);
+assert(item);assert.equal(item.reproduction,'未本站实物复现');assert.equal(item.status,'待学习');
+assert.equal(item.sources.length,6);
+assert(item.sources.some(s=>s.url.endsWith('#page=39')));
+assert(window.SensorCaseOverviews[id].boundary.includes('不判断实际板卡'));
+const b=JSON.stringify(item.blocks);
+for(const anchor of ['DRDY_FMT=0','144 位','288 个 SCLK','第二次读不能等','H=2.400 µs','新鲜度待确认','不是硬件测量']) assert(b.includes(anchor),anchor);
+const check=(fdata,fsclk,frames,phaseUs,overheadUs,expected)=>{
+ const nsPerBit=1e9/fsclk, conversionNs=1e9/fdata;
+ const slackNs=conversionNs-(6*24*frames*nsPerBit)-1000*(phaseUs+overheadUs);
+ assert(Math.abs(slackNs/1000-expected)<1e-9);
+};
+check(32000,8192000,1,0,0,13.671875);
+check(32000,8192000,2,0,0,-3.90625);
+check(8000,8192000,2,0,0,89.84375);
+check(32000,10000000,2,0,0,2.45);
+check(32000,10000000,2,0,2.4,.05);
+check(32000,10000000,2,.1,2.4,-.05);
+check(32000,10000000,2,3,0,-.55);
+console.log('All seven synthetic SPI budget checks pass; silicon and actual FIFO timing not exercised.');

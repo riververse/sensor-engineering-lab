@@ -328,3 +328,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/nxp-s32k344-bctu-fifo-identity`. NXP RTD 3.0.0 board demo, ADC0 P0 → P1 → FIFO1, plus manufacturer training. The deletion/count model is synthetic, not a test of the board, DMA or silicon.
 - Run `node --test s32k344-bctu-fifo.test.cjs` and existing tests.
+
+### ADS131M04 FIFO restart budget (verified 2026-12-07)
+
+- Route: `#case/ti-ads131m04-fifo-restart-budget`. TI SBAS890D, §8.5.1.9.1. Distinguishes complete frame timing, recovery phase and verified freshness.
+- `node --test ads131-fifo-restart.test.cjs` checks an original timing model, not the device.

@@ -4847,3 +4847,140 @@ window.SensorCaseOverviews["nxp-s32k344-bctu-fifo-identity"] = {
   "boundary": "适用于所述顺序采样模型；计数只能检测缺口，不能恢复组归属；未实物复现。",
   "takeaway": "标签查来源，水位管通知，同一个窗口对账才能查缺口。"
 };
+
+// Append original ADS131M04 FIFO restart budget exercise.
+window.SensorCases.push({
+  "id": "ti-ads131m04-fifo-restart-budget",
+  "maker": "TI",
+  "title": "ADS131M04 停读后重启：为什么一帧能读完，两帧却来不及？",
+  "subtitle": "两条 FIFO 深度、DRDY 窄脉冲和 SPI 恢复时序",
+  "question": "正常运行每次 DRDY 只读一帧就够。若 MCU 停读几拍，能否用同一个等待中断的流程恢复？",
+  "summary": "把正常读帧和停读恢复分开预算。在电平式 DRDY 下，第一帧后的窄脉冲可能漏检；采用连续两次完整读取时，第二次不能依赖这个脉冲。",
+  "published": "2021-05",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-07",
+  "revision": "ADS131M04 · TI 数据手册 SBAS890D，2021-05 修订；四通道、24 位字，正常数据响应",
+  "evidence": "厂商 FIFO、SPI 与 DRDY 说明 + 本站原创时间预算模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug",
+    "error"
+  ],
+  "conditions": "仅适用于所读版本的 ADS131M04。四通道、24 位 SPI 字、无寄存器命令改变响应；将“在下一次转换完成前读完”设为教学验收条件，不是 TI 规定的通用恢复期限。需验证目标板时钟、引脚配置、帧长和相位；本页不提供 MCU 触发映射。",
+  "sources": [
+    {
+      "id": "rate",
+      "label": "TI ADS131M04 Rev. D：表 8-2，数据率与 OSR",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=21",
+      "date": "2021-05（Rev. D）"
+    },
+    {
+      "id": "frame",
+      "label": "TI §8.5.1.5–§8.5.1.7：DRDY 与 SPI 帧",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=36",
+      "date": "2021-05（Rev. D）"
+    },
+    {
+      "id": "fifo",
+      "label": "TI §8.5.1.9.1：FIFO 与恢复条件",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=38",
+      "date": "2021-05（Rev. D）"
+    },
+    {
+      "id": "trace",
+      "label": "TI 图 8-20、8-21：SYNC 与连续两次读取",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=39",
+      "date": "2021-05（Rev. D）"
+    },
+    {
+      "id": "sync",
+      "label": "TI §8.5.2：同步脉冲与时序约束",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=44",
+      "date": "2021-05（Rev. D）"
+    },
+    {
+      "id": "setup",
+      "label": "TI §6.6：数字接口时序要求",
+      "url": "https://www.ti.com/lit/ds/symlink/ads131m04.pdf#page=9",
+      "date": "2021-05（Rev. D）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / FIFO",
+      "title": "停读后不能按“只有一个新样本”处理。",
+      "paragraphs": [
+        "ADS131M04 的读取路径每通道最多保留两个样本。出现漏读后，FIFO 的两份数据可能都在等待读取。STATUS 中该通道的 DRDY 位会维持到两份样本都读出；它不是 FIFO 数量，也不能说明丢了哪次转换。",
+        "TI 给出两条恢复路径：符合规格的 SYNC 脉冲清空 FIFO 并重同步，或快速连续读取两个完整数据包。图 8-21 是电平模式（DRDY_FMT=0）：第一包读完后 DRDY 可能出现很窄的脉冲。第二次读不能等这个边沿才开始。脉冲模式的停读表现另见 §8.5.1.5。"
+      ],
+      "sourceIds": [
+        "fifo",
+        "trace",
+        "frame"
+      ]
+    },
+    {
+      "label": "02 / FRAME",
+      "title": "先算两帧在 SPI 线上至少占多少时间",
+      "paragraphs": [
+        "示例保留全部四路，采用 24 位字，正常读数是一个响应字（NULL 命令链对应 STATUS）、四个通道数据字和一个 CRC 字，共 144 位。两次完整读取共 288 个 SCLK；保持手册规定的帧、片选和建立保持时序，不把两次读随意合并成一个长帧。",
+        "用 8.192 MHz SCLK 算：单帧 17.578 µs，两帧 35.156 µs。32 kSPS 时一个输出周期为 31.250 µs：单帧比一个周期少 13.672 µs，两帧却多 3.906 µs。8 kSPS 时单周期 125 µs，同样两帧在零额外延时模型里剩 89.844 µs。32 kSPS 与 8 kSPS 分别对应表 8-2 所列高分辨率配置的 OSR 128 和 512（fCLKIN=8.192 MHz）。"
+      ],
+      "sourceIds": [
+        "rate",
+        "frame",
+        "setup"
+      ],
+      "formula": "单帧位数 = (1 + 4 + 1) × 24 = 144\n两帧纯传输时间 = 288 / fSCLK"
+    },
+    {
+      "label": "03 / PHASE",
+      "title": "SPI 时钟够快，还要看来得及从哪一刻起读",
+      "paragraphs": [
+        "教学约定：从独立确认的转换完成边界算起，希望第二帧结束不晚于下一个边界。设 φ 为开始恢复前已经过去的时间，H 为两次读的片选开销、帧间等待等尚未计入 φ 的时间。这里不模拟 FIFO 覆盖顺序或中间发生新转换时驱动的实际行为；正余量也不自动通过电气或数据新鲜度验收。",
+        "32 kSPS、10 MHz SCLK，两帧纯传输 28.800 µs。H=2.400 µs 时，φ=0 剩 0.050 µs；如果恢复晚 0.100 µs，余量就变成 −0.050 µs。别把 0.050 µs 当可靠裕量：板上还需要量实际开销、相位和抖动，并另设可接受余量。"
+      ],
+      "sourceIds": [
+        "rate",
+        "trace",
+        "setup"
+      ],
+      "formula": "T余量 = 1 / fDATA − φ − 288 / fSCLK − H\n判断这条教学预算时，四项须用同一时间单位。"
+    },
+    {
+      "label": "04 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。建议在非安全相关的低压台架，用同一时基记录读帧与应用重新发布的时间。恢复期间的帧先标“新鲜度待确认”，CRC 正确不等于知道该帧属于哪次转换。"
+      ],
+      "sourceIds": [
+        "trace",
+        "sync",
+        "setup"
+      ],
+      "bullets": [
+        "先捕获稳态 DRDY、CS、SCLK 和应用发布 GPIO，核字段、字宽、帧长与正常周期。",
+        "人为暂停 SPI 读取，扫描多个恢复时刻。对照“等第二个边沿”与“首帧完成后按时序主动读第二帧”，观察是否出现漏读或读到下一转换边界。",
+        "用已知模拟激励和独立参考关联应用恢复后的样本。在示波器同一时间轴上标出恢复开始、两次完整读取、重新对齐和首个确认可用结果。",
+        "若预算不足，重新评估 fSCLK、输出数据率或按手册使用 SYNC；同步后另验滤波器建立与首个有效数据，不能把同步当作无条件立即可用。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "算一组相位预算，再解释为什么要另验新鲜度",
+      "paragraphs": [
+        "把 SCLK 换成 10 MHz，32 kSPS 保持不变，令 H=0、φ=3 µs。求余量，并说明为什么即使一帧 CRC 正确也还需要查看时间线。答案：31.25 − 3 − 28.8 = −0.55 µs，未通过本题约定的期限；CRC 只验证帧内容的完整性，不能赋予采样时间。",
+        "TI 手册版权归原权利人；本站只链接原文，不转载图或驱动。所有时间数字均为教学计算，不是硬件测量或特定板卡的推荐速率。"
+      ],
+      "sourceIds": []
+    }
+  ]
+});
+window.SensorCaseOverviews["ti-ads131m04-fifo-restart-budget"] = {
+  "problem": "正常读一帧及时，停读后等待同样的中断却可能漏掉第二次读取。",
+  "method": "查清 DRDY 模式、两次 SPI 读和恢复开始相位，再用同一时基确定何时恢复可用数据。",
+  "boundary": "只验证合成预算；实际板卡时序与恢复帧的采样身份均未实测，不判断实际板卡表现。",
+  "takeaway": "稳态看一帧；恢复看两帧、开始相位和首个已确认的新样本。"
+};
