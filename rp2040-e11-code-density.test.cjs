@@ -29,7 +29,7 @@ eq(crypto.createHash('sha256').update(parts[0]).digest('hex'),'16b336718effd01fa
 const ctx={window:{}};vm.runInNewContext(src,ctx);
 const c=ctx.window.SensorCases[32];
 eq(c.id,'rpi-rp2040-e11-code-density');eq(c.verified,'2026-11-21');eq(c.published,'2025-02-20');
-eq(ctx.window.SensorCases.length,43);eq(Object.keys(ctx.window.SensorCaseOverviews).length,43);
+eq(ctx.window.SensorCases.length,44);eq(Object.keys(ctx.window.SensorCaseOverviews).length,44);
 eq(c.status,'待学习');eq(c.reproduction,'未本站实物复现');
 for(const phrase of ['512、1536、2560、3584','不等于四个码都缺失','不能单凭直方图证明单调','不能从这个码恢复段内位置','该合成窗口不是 RP2040','尚未执行'])eq(JSON.stringify(c).includes(phrase),true);
 console.log(checks+' synthetic histogram, chronology and corpus preservation checks passed.');

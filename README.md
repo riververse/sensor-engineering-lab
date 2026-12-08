@@ -333,3 +333,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/ti-ads131m04-fifo-restart-budget`. TI SBAS890D, §8.5.1.9.1. Distinguishes complete frame timing, recovery phase and verified freshness.
 - `node --test ads131-fifo-restart.test.cjs` checks an original timing model, not the device.
+
+### EL5031-0011 oversampling sample times (verified 2026-12-08)
+
+- Route: `#case/beckhoff-el5031-oversampling-next-latch`. Beckhoff v1.2.0 §8.2 and §8.3.4. Distinguishes next latch, measurement and delivery, and checks a printed arithmetic mismatch.
+- `node --test el5031-next-latch.test.cjs` runs original integer fixtures, not the device.

@@ -4984,3 +4984,125 @@ window.SensorCaseOverviews["ti-ads131m04-fifo-restart-budget"] = {
   "boundary": "只验证合成预算；实际板卡时序与恢复帧的采样身份均未实测，不判断实际板卡表现。",
   "takeaway": "稳态看一帧；恢复看两帧、开始相位和首个已确认的新样本。"
 };
+
+// Append original EL5031-0011 integer timestamp analysis.
+window.SensorCases.push({
+  "id": "beckhoff-el5031-oversampling-next-latch",
+  "maker": "Beckhoff",
+  "title": "一包 20 个位置值，哪个才是采样时间？",
+  "subtitle": "EL5031-0011 · EtherCAT 分布式时钟与 EnDat 过采样",
+  "question": "报文里给了 20 个位置值和一个 64 位时间戳，能直接把它当第一点或最后一点的时间吗？",
+  "summary": "先看时间戳指向哪个采样块，再给每个样本回填时间。这个方法还抓出了原厂手册算例里的 250 µs 算术差。",
+  "published": "2025-07-01",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-08",
+  "revision": "EL5031-0011 · 官方英文手册 v1.2.0（2025-07-01），§8.2、§8.3.2 与 §8.3.4",
+  "evidence": "厂商过程数据定义 + 本站 64 位整数离线复算",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug",
+    "error"
+  ],
+  "conditions": "适用范围限定为所读版本的 EL5031-0011，启用 StartTimeNextLatch（PDO 0x1A01），本算例为 DC Oversampling 20 Compact、1 ms SYNC0。解析前确认实际 PDO 映射、同步模式、块长度和 DC 时间域。不适用于别的型号、未启用 DC 的模式或没有同一语义的时间戳。",
+  "sources": [
+    {
+      "id": "dc",
+      "label": "Beckhoff v1.2.0 §8.2：过采样与过程数据时间戳",
+      "url": "https://download.beckhoff.com/download/Document/io/ethercat-terminals/el5031-0011_en.pdf#page=127",
+      "date": "2025-07-01（v1.2.0）"
+    },
+    {
+      "id": "mapping",
+      "label": "Beckhoff v1.2.0 §8.3.2：PDO 分配与 0x1A01",
+      "url": "https://download.beckhoff.com/download/Document/io/ethercat-terminals/el5031-0011_en.pdf#page=129",
+      "date": "2025-07-01（v1.2.0）"
+    },
+    {
+      "id": "example",
+      "label": "Beckhoff v1.2.0 §8.3.4：StartTimeNextLatch 与算例",
+      "url": "https://download.beckhoff.com/download/Document/io/ethercat-terminals/el5031-0011_en.pdf#page=134",
+      "date": "2025-07-01（v1.2.0）"
+    },
+    {
+      "id": "online",
+      "label": "Beckhoff InfoSys：相同定义与在线算例",
+      "url": "https://infosys.beckhoff.com/content/1033/el5031-0011/16499593611.html",
+      "date": "在线页未单列原始发布日期（核验 2026-12-08）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / REFERENCE",
+      "title": "这个时间戳指向下一包，不指向收到报文的时刻",
+      "paragraphs": [
+        "官方定义把 StartTimeNextLatch 对应到下一次 SYNC0，也就是下一块样本的起点。当前收到的 position[0]…position[19] 是前一块。单个值的测量时间、报文被主站收到的时间、应用读出报文的时间，要在日志里分开。",
+        "同类接口不要只凭字段名套公式：先看实际 PDO 配置是否带这 64 位字段，再从手册确认它是当前块锚点、下一块锚点，还是单独一条边沿的时间。"
+      ],
+      "sourceIds": [
+        "dc",
+        "mapping",
+        "example"
+      ]
+    },
+    {
+      "label": "02 / REBUILD",
+      "title": "从下一包的起点倒退一整个周期",
+      "paragraphs": [
+        "P 是 SYNC0 周期，N 是当前模式每块点数，i 是从零开始的样本下标。先减 P 得当前块起点，再按 i 个间隔往后数。本例 P=1,000,000 ns、N=20、每点相隔 50,000 ns。算法里的时间和时间差始终用纳秒。",
+        "第 1 点、也就是下标 0，时间为 503330625066077000 ns；第 5 点、也就是下标 4，时间为 503330625066277000 ns；最后一点为 503330625067027000 ns。最后一点再加 50,000 ns 恰好接上下一块；若误把下一块锚点当当前块起点，20 个位置都会晚 1 ms。"
+      ],
+      "sourceIds": [
+        "dc",
+        "example"
+      ],
+      "formula": "T[i] = StartTimeNextLatch − P + i × (P / N)，0 ≤ i < N\n最后一点 + 单点间隔 = 下一块起点（本例周期可整除）"
+    },
+    {
+      "label": "03 / SANITY CHECK",
+      "title": "手册例题差 250 µs，先查时间有没有落进当前块",
+      "paragraphs": [
+        "官方 PDF 和所读在线算例的起点及间隔一致，但印出的第 5 点为 503330625066027000 ns，比复算值早 250,000 ns，甚至落在当前块起点之前 50,000 ns。这里指出的是印刷算例的算术不一致，不是实物或驱动故障，也不是对厂商出错原因的判断。",
+        "完整 DC 时间已超出 JavaScript Number 的整数精确范围：本例第 5 点经 Number 再转回整数会少 8 ns，不能用它保存绝对时间戳。可用 BigInt、经确认的 uint64_t，或将原始绝对时间作为十进制字符串携带，到同一时间域再做整数差分。"
+      ],
+      "sourceIds": [
+        "example",
+        "online"
+      ]
+    },
+    {
+      "label": "04 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。台架目标是把过程数据里的位置和测量时间对齐。不要把报文到达间隔当成传感器采样间隔，也不要把每帧位置是否变化当成时间是否推进。"
+      ],
+      "sourceIds": [
+        "dc",
+        "mapping",
+        "example"
+      ],
+      "bullets": [
+        "保存连续实际 PDO 字节、采集时间与目标配置；从 ESI 或主站映射核对字段偏移、字节序、点数和 64 位解析，按配置另查状态。",
+        "在同一稳定 DC 时间域检查每块前后边界；若相邻锚点差了多个周期，标出缺块或重启待查，不用旧位置填成新样本。",
+        "对照独立时间参考或可同步的运动标记确认样本身份；把主站收包时间另列，不与 DC 时间直接相减，除非完成跨时钟对齐。",
+        "换周期、采样因子或映射后重新核对设备规则。若 P 不能整除 N，不要把同一个截断间隔逐点累计，先核实设备的实际相位规则。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "拿到一条可疑的时间，先检查它属于哪一包",
+      "paragraphs": [
+        "设一包有 4 点，周期 800 µs，下一块锚点在 12,000 µs。求当前块第 3 点。答：11,600 µs。若算出 12,400 µs，就把下一块的起点误当成当前起点，结果晚了整整 800 µs。",
+        "本站仅复算公开原厂例题并运行独立整数模型，未读取实际 EtherCAT 流量、验证控制器行为或执行台架测试。厂商文档和图表版权归原权利人，本页只链接原文，不转载原图。"
+      ],
+      "sourceIds": []
+    }
+  ]
+});
+window.SensorCaseOverviews["beckhoff-el5031-oversampling-next-latch"] = {
+  "problem": "一包带 20 个位置值，但唯一的 64 位时间戳写的是下一包的起点。把它当当前第一点，会让整包位置错配一个周期。",
+  "method": "按 PDO 定义，从下一块起点减去完整周期，再按样本下标加回间隔。拿首末边界反查，并全程保留 64 位整数。",
+  "boundary": "仅核对原厂文档和离线算例，未上板。文档算术出入不说明设备有故障，采样相位和实际报文仍需另测。",
+  "takeaway": "先确认时间戳锚在哪一包，再给每点补时间；不要用收包时刻替代采样时刻。"
+};
