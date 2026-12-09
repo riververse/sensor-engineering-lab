@@ -20,7 +20,7 @@ test('reverse polarity and offset binary, rather than 12-bit two’s complement'
 });
 test('pseudo-differential case and corrected queue retain evidence boundaries',()=>{
  const cases=ctx.window.SensorCases,loop=cases.find(c=>c.id==='st-g474-injected-context-queue'),current=cases.find(c=>c.id==='st-g474-pseudodiff-common-mode');
- assert.equal(cases.length,44);assert.equal(current.published,'2026-11-03');assert.equal(current.reproduction,'未本站实物复现');
+ assert.equal(cases.length,45);assert.equal(current.published,'2026-11-03');assert.equal(current.reproduction,'未本站实物复现');
  assert(current.sources.some(s=>s.id==='an'&&s.date.startsWith('2026-10')));
  assert(current.sources.some(s=>s.id==='ds'&&s.url.endsWith('stm32g474re.pdf#page=138')));
  assert(loop.sources.some(s=>s.id==='es'&&s.label.includes('Rev 10')&&s.url.includes('www.st.com.cn')));

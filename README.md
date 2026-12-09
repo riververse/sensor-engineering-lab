@@ -338,3 +338,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/beckhoff-el5031-oversampling-next-latch`. Beckhoff v1.2.0 §8.2 and §8.3.4. Distinguishes next latch, measurement and delivery, and checks a printed arithmetic mismatch.
 - `node --test el5031-next-latch.test.cjs` runs original integer fixtures, not the device.
+
+### AD4682 / AD4683 rolling average transition (verified 2026-12-09)
+
+- Route: `#case/adi-ad4682-rolling-average-transition`. ADI Rev. A pp. 18–21, Fig. 36. Separates first read with the new averaging mode from the first wholly post-transition sample window.
+- `node --test ad4682-rolling.test.cjs` checks original FIFO and timestamp fixtures, not hardware.

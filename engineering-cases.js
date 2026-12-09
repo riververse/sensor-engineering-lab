@@ -5106,3 +5106,128 @@ window.SensorCaseOverviews["beckhoff-el5031-oversampling-next-latch"] = {
   "boundary": "仅核对原厂文档和离线算例，未上板。文档算术出入不说明设备有故障，采样相位和实际报文仍需另测。",
   "takeaway": "先确认时间戳锚在哪一包，再给每点补时间；不要用收包时刻替代采样时刻。"
 };
+// Original AD4682/AD4683 rolling average transition case.
+window.SensorCases.push({
+  "id": "adi-ad4682-rolling-average-transition",
+  "maker": "ADI",
+  "title": "ADC 切到四点平均，哪一帧才没有旧样本？",
+  "subtitle": "AD4682 / AD4683 · 滚动过采样与 SPI 读回",
+  "question": "寄存器已经设成四点平均，下一帧也读到了。它里面是切换之后才采的四点吗？",
+  "summary": "AD4682/AD4683 关闭过采样时仍更新 FIFO。切换后马上可以读结果，但其中可能仍混着切换之前的转换值。",
+  "published": "2023-06",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-09",
+  "revision": "AD4682 / AD4683 · 数据手册 Rev. A，pp. 18–21，图 36",
+  "evidence": "厂商 SPI 读回与 FIFO 时序 + 本站原创离线阶跃模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug",
+    "error"
+  ],
+  "conditions": "仅适用于所读版本 AD4682/AD4683 的滚动平均模式，且图 36 条件下的连续转换。示例切换到 OSR×4，不改参考电压、不复位、保持采样节拍，不开启分辨率增强。其它 ADC、正常过采样模式、复位或 REFSEL 切换，不能照搬此帧序。",
+  "sources": [
+    {
+      "id": "fifo",
+      "label": "ADI Rev. A p.18：滚动平均与 FIFO",
+      "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ad4682-ad4683.pdf#page=18",
+      "date": "2023-06（Rev. A 修订）"
+    },
+    {
+      "id": "trace",
+      "label": "ADI Rev. A p.19：图 36 切换时序",
+      "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ad4682-ad4683.pdf#page=19",
+      "date": "2023-06（Rev. A 修订）"
+    },
+    {
+      "id": "reset",
+      "label": "ADI Rev. A p.20：软件复位与 FIFO",
+      "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ad4682-ad4683.pdf#page=20",
+      "date": "2023-06（Rev. A 修订）"
+    },
+    {
+      "id": "read",
+      "label": "ADI Rev. A p.21：SPI 读回滞后一拍",
+      "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ad4682-ad4683.pdf#page=21",
+      "date": "2023-06（Rev. A 修订）"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / FIFO",
+      "title": "不开过采样，并不等于没有历史样本",
+      "paragraphs": [
+        "AD4682/AD4683 每次转换完成都向深度为 8 的 FIFO 推入一个样本，过采样开关不影响这个动作。改成 ×4 后，芯片使用最近四个转换结果，不需要重新等 FIFO 填满。",
+        "这与凑齐四个新样本才输出一帧的分块平均不同：这里每个转换周期仍能读一个结果，相邻的四点窗口通常共享三个样本。两通道各自判断样本来源，不要把 SDO 线数当成平均点数。"
+      ],
+      "sourceIds": [
+        "fifo",
+        "read"
+      ]
+    },
+    {
+      "label": "02 / TIMING",
+      "title": "把片选触发和读回结果分开标注",
+      "paragraphs": [
+        "设 S1、S2……是每次 CS 下降沿启动的转换，R6 是启动 S6 的同一次 SPI 事务读出的结果。图 36 中，S5 周期内写入滚动平均 ×4，R6 使用 S2、S3、S4、S5，不包括正在转换的 S6。",
+        "如果采样严格等间隔，R6 这四点的算术时间中心是 S3 与 S4 的中点，比 S6 的 CS 下降沿早 2.5 个采样周期。这个中心不是沿线读完的时间，也不是对任意瞬态宣称固定的响应时刻。"
+      ],
+      "sourceIds": [
+        "trace",
+        "read"
+      ],
+      "formula": "R[k] 对应 S[k−4]…S[k−1]（图 36 所示 ×4 读回顺序）"
+    },
+    {
+      "label": "03 / STEP",
+      "title": "第一帧用了新规则，第五帧才全是新数据",
+      "paragraphs": [
+        "合成例子：S5 及之前输入为 0，S6 起一直为 4（演示单位，不是电压或板上码值）。R6 到 R10 的结果依次是 0、1、2、3、4。R9 还含 S5，R10 的窗口 S6…S9 才全部来自阶跃后。",
+        "若业务要求切换后读数完全基于新输入，用首个可信转换序号 s 来判断：本例 R[k] 的窗口左端 k−4 必须不早于 s。别只按寄存器写成功设 valid；如果模拟前端还在建立，首个可信转换会更晚。"
+      ],
+      "sourceIds": [
+        "fifo",
+        "trace"
+      ],
+      "formula": "例：s = 6 → k − 4 ≥ 6 → R10 才满足条件"
+    },
+    {
+      "label": "04 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。建议用同一时基捕获模拟阶跃标记、CS、SDI、SDO；让阶跃在目标 CS 之前稳定，并用无过采样基线确认第一个新样本。"
+      ],
+      "sourceIds": [
+        "fifo",
+        "trace",
+        "read"
+      ],
+      "bullets": [
+        "保存写配置的事务序号；用独立的采样序号记录每帧窗口的首末点，避免把 DMA 完成时间写成采样时间。",
+        "先核对首帧是否符合图 36，再核对第一个纯新窗口；使用受控台架，不把教学数据当目标板验收阈值。",
+        "复位、切换 REFSEL 或中断采样后，单独核对手册的 FIFO 重填和时序规则，不沿用连续转换的丢弃数量。",
+        "保留原始帧与独立输入标记；如果帧丢失，不按接收计数继续判定新鲜度。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "配置不变，模拟输入到 S8 才真正稳定怎么办？",
+      "paragraphs": [
+        "沿用 ×4 配置，若将 S8 视为第一个可信转换，首个纯净窗口出现在 R12（S8…S11）。R8 不能用来证明输入已稳定，因为它还没读到 S8。",
+        "本站仅链接原厂文档，不转载原图或驱动；结果来自原始资料与合成模型验证，未测真实板卡、模拟建立时间、噪声或 SPI 服务裕量。"
+      ],
+      "sourceIds": [
+        "fifo",
+        "reset",
+        "read"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["adi-ad4682-rolling-average-transition"] = {
+  "problem": "切成 ×4 后立即有结果，但第一帧的窗口不包含刚触发的转换，也可能仍是全部旧数据。",
+  "method": "用图 36 为每帧标窗口首末点，独立确认首个可信转换序号，再用阶跃测试核对第一个纯新窗口。",
+  "boundary": "仅核对原厂手册和离线模型，未上板；复位、参考切换和模拟建立须另验。",
+  "takeaway": "第一帧按新设置计算，不等于第一帧全用新样本。"
+};

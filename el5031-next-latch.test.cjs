@@ -31,8 +31,8 @@ test('absolute integer precision and small teaching example',()=>{
 });
 test('case and primary documents renderable by existing catalog',()=>{
  const box={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+'/engineering-cases.js','utf8'),box);
- const id='beckhoff-el5031-oversampling-next-latch',list=box.window.SensorCases,c=list.at(-1);
- assert.equal(list.length,44);assert.equal(c.id,id);assert.equal(c.published,'2025-07-01');assert.equal(c.verified,'2026-12-08');
+ const id='beckhoff-el5031-oversampling-next-latch',list=box.window.SensorCases,c=list.find(x=>x.id===id);
+ assert.equal(list.length,45);assert.equal(c.id,id);assert.equal(c.published,'2025-07-01');assert.equal(c.verified,'2026-12-08');
  assert.equal(c.reproduction,'未本站实物复现');assert.equal(c.status,'待学习');assert(box.window.SensorCaseOverviews[id]);
  assert.equal(c.sources.length,4);
  for(const s of c.sources)assert(/^(download|infosys)\.beckhoff\.com$/.test(new URL(s.url).hostname));
