@@ -343,3 +343,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/adi-ad4682-rolling-average-transition`. ADI Rev. A pp. 18–21, Fig. 36. Separates first read with the new averaging mode from the first wholly post-transition sample window.
 - `node --test ad4682-rolling.test.cjs` checks original FIFO and timestamp fixtures, not hardware.
+
+### EL5131 counter preset and PDO mapping (verified 2026-12-10)
+
+- Route: `#case/beckhoff-el5131-pdo-counter-preset`. Beckhoff EL5131 v1.4.0 p.155 and the standard CoE object map. Distinguishes per-PDO byte offsets from the complete process image and a fresh preset confirmation from a previous uncleared done bit.
+- Independent offline byte and handshake fixtures only; no device, network, vendor code, or commissioning test.
