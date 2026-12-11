@@ -52,7 +52,7 @@ test('with no visible low acknowledgement the abstract master never rearms',()=>
 test('new publication preserves evidence boundary and route id',()=>{
  const box={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+'/engineering-cases.js','utf8'),box);
  const id='beckhoff-el5131-pdo-counter-preset',c=box.window.SensorCases.find(x=>x.id===id);
- a.equal(box.window.SensorCases.length,46);a.ok(box.window.SensorCaseOverviews[id]);
+ a.equal(box.window.SensorCases.length,47);a.ok(box.window.SensorCaseOverviews[id]);
  a.equal(c.status,'待学习');a.equal(c.reproduction,'未本站实物复现');a.equal(c.verified,'2026-12-10');
  a.equal(c.sources.length,4);a.ok(c.sources.every(s=>new URL(s.url).hostname.endsWith('.beckhoff.com')));
 });

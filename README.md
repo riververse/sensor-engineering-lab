@@ -348,3 +348,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/beckhoff-el5131-pdo-counter-preset`. Beckhoff EL5131 v1.4.0 p.155 and the standard CoE object map. Distinguishes per-PDO byte offsets from the complete process image and a fresh preset confirmation from a previous uncleared done bit.
 - Independent offline byte and handshake fixtures only; no device, network, vendor code, or commissioning test.
+
+### STM32F103 TIM1 quadrature filter order (verified 2026-12-11)
+
+- Route: `#case/stm32f103-quadrature-filter-order`. Read RM0008 Rev 21 and test the pulse-width and inter-channel phase margins separately.
+- `node --test f103-quadrature-filter.test.cjs` runs an independent ideal sampling model. No board test.

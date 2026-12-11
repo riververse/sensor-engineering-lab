@@ -5356,3 +5356,120 @@ window.SensorCaseOverviews["beckhoff-el5131-pdo-counter-preset"] = {
   "boundary": "原厂资料与离线算例，未上板。仅限所读 EL5131 映射段，不代表实际过程映像、总线延迟或运行中的验收。",
   "takeaway": "输入输出分开解码，先看完前一笔清零回执再发第二笔。"
 };
+
+// Original STM32F103 quadrature digital-filter sampling example.
+window.SensorCases.push({
+  "id": "stm32f103-quadrature-filter-order",
+  "maker": "ST",
+  "title": "A、B 都没丢脉冲，为什么编码器一加速就反向计数？",
+  "subtitle": "STM32F103RB TIM1 · 输入数字滤波与正交边沿次序",
+  "question": "引脚 A/B 的脉冲数不变，单片机里的计数方向还能反过来吗？",
+  "summary": "把输入滤波当成两条有延迟的路径，分别核对脉冲通过和相序保留。",
+  "published": "2021-02-23",
+  "publicationLabel": "所读版本发布",
+  "verified": "2026-12-11",
+  "revision": "ST RM0008 Rev 21，§14.3.16 / §14.4.1 / §14.4.7",
+  "evidence": "厂商参考手册 + 本站独立的离线采样与状态模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "driver",
+    "debug"
+  ],
+  "conditions": "按 RM0008 Rev 21 版本的 STM32F103RB TIM1 模式 3，CK_INT 假设 72 MHz、CKD=00。输入为原创理想方波，两路同极性且不同时翻转；未建模同步器、模拟传输、抖动、供电或目标板配置。",
+  "sources": [
+    {
+      "id": "encoder",
+      "label": "ST RM0008 Rev 21 §14.3.16、表 81：计数方向与滤波后边沿",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=330",
+      "date": "原厂目录 Rev 21：2021-02-23；2026-12-11 核对"
+    },
+    {
+      "id": "filter",
+      "label": "ST RM0008 Rev 21 §14.4.7：IC1F / IC2F 采样表",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=351",
+      "date": "原厂目录 Rev 21：2021-02-23；2026-12-11 核对"
+    },
+    {
+      "id": "clock",
+      "label": "ST RM0008 Rev 21 §14.4.1：CKD 与数字滤波采样时钟",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=338",
+      "date": "原厂目录 Rev 21：2021-02-23；2026-12-11 核对"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / EDGE ORDER",
+      "title": "外面 A 先跳，定时器里面不一定也是 A 先跳",
+      "paragraphs": [
+        "例子选 STM32F103RB 的 TIM1。A 接 TI1、B 接 TI2，两路都不反相；编码器模式 3（SMS=011）在两路有效边沿都计数。定时器用滤波后的 TI1FP1、TI2FP2 判方向：一次边沿的加减还取决于另一路当时的电平。",
+        "按原厂表 81，在上述接法下，从 00 开始先 A 上升，得到 00→10→11→01→00，每步加一；若两路先后翻转，则是 00→01→11→10→00，每步减一。示波器只在输入端确认两路脉冲都没少，并不能确认滤波后的次序。"
+      ],
+      "sourceIds": [
+        "encoder"
+      ]
+    },
+    {
+      "label": "02 / FILTER TIMING",
+      "title": "先算两路延迟差，再算最短高低电平是否还过得去",
+      "paragraphs": [
+        "假定 TIM1 的 CK_INT 为 72 MHz，CKD=00，fDTS 就等于 72 MHz。给 A 的 IC1F 取 1100（二进制），每 16 个时钟采一次、连收 8 次；给 B 的 IC2F 取 0001，每个时钟采一次、连收 2 次。这是为了展示反例，不是推荐寄存器配置。",
+        "离线模型把首个新电平采样的等待看作 0 至一个采样间隔，之后再等 N−1 个采样间隔，忽略未建模同步器及模拟链路。于是 A 相较 B 约多出 1.528–1.764 µs。这里算的是保守范围，不把手册滤波档位当实测延迟。"
+      ],
+      "formula": "A：Ts=16/72 µs，N=8；B：Ts=1/72 µs，N=2\nA−B 延迟差 ≈ [ (7×16−2)/72, (8×16−1)/72 ] µs\n下限 1.528 µs，上限 1.764 µs",
+      "sourceIds": [
+        "filter",
+        "clock"
+      ]
+    },
+    {
+      "label": "03 / SYNTHETIC REPLAY",
+      "title": "同样 32 个边沿，净计数从 +32 变成 −32",
+      "paragraphs": [
+        "假想每转 2048 个 A 电周期，理想方波占空比 50%，B 滞后四分之一电周期。3000 rpm 时相邻 A/B 原始边沿相差 2.441 µs，大于延迟差；6000 rpm 时只差 1.221 µs，已经小于延迟差，且 1.764 µs 还没跨过另一侧的 3T/4≈3.662 µs，所以先后正好倒过来。",
+        "6000 rpm 时每路的高、低电平都各有 2.441 µs，仍长于两路各自所需采样时间。离线重复扫过 1024 个起始相位，每个取 8 个稳态电周期：不同滤波时，3000 rpm 为 16+16 个边沿、+32；6000 rpm 同样 16+16 个边沿、−32。两路同为 1100 时，6000 rpm 的模型恢复 +32；若同为更重的 1111，则该模型中两路持续不翻转。"
+      ],
+      "formula": "6000 rpm → 204.8 kHz（A 电周期频率） → T≈4.883 µs\nT/4≈1.221 µs < A−B 延迟差 < 3T/4≈3.662 µs\n各路每段高/低电平≈2.441 µs；最慢采样确认上界≈1.778 µs",
+      "sourceIds": [
+        "encoder",
+        "filter"
+      ]
+    },
+    {
+      "label": "04 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。不连驱动电机或运动机构，用已知相序的低压两路方波发生器接隔离调试台架，先验证低速，再扫目标最高频率。模型不代表一台编码器、外围比较器或板子的实测结果。"
+      ],
+      "sourceIds": [
+        "encoder",
+        "filter",
+        "clock"
+      ],
+      "bullets": [
+        "记录实际 CK_INT、CKD、IC1F、IC2F、通道极性和输入映射；TIM1 时钟从实际时钟树核对，不拿 CPU 主频或 CNT 的预分频直接代替。",
+        "同一时基记录引脚 A/B 的实际相邻边沿最小间隔，以及每路最短高、低电平；用发生器的相序作为方向基准。",
+        "在每段稳定频率记录 CNT 的有符号变化和 DIR。先用已知相序建立加减基准；避免计数回卷歧义。不把引脚探头看到的边沿写成内部滤波后的波形。",
+        "比较原配置与相同且较轻的滤波。把方向翻转、漏边沿与极性接反区分开，并补正反方向、占空偏差、噪声与最高频率；只保留满足两个时序裕量的设置。"
+      ]
+    },
+    {
+      "label": "05 / EXERCISE",
+      "title": "两路都设一样，可以放心用最重的滤波吗？",
+      "paragraphs": [
+        "不行。相同设置能减少两路相对延迟，仍须检查是否每个高、低电平都留了足够采样时间。1111 需要 8 次、间隔约 0.444 µs，即使恰好在边沿采到第一次，理想确认也约需 3.111 µs；而此处高、低电平仅约 2.441 µs，连续样本凑不齐。",
+        "把验收拆成两条：各路最短高低电平要覆盖该路确认时间加裕量；两路间最小边沿间隔要覆盖最坏延迟差加裕量。真实占空和相位不理想时，不要拿理想 T/4 直接当裕量。本文为原创合成回放，手册只链接原文，不复用原厂插图或固件。"
+      ],
+      "sourceIds": [
+        "encoder",
+        "filter"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["stm32f103-quadrature-filter-order"] = {
+  "problem": "两路脉冲都完整通过数字滤波，仍可能因延迟差让 A、B 的有效边沿对调。",
+  "method": "从 CKD 与 ICxF 算各路确认时间，再同时比最短电平宽度与最小相邻边沿间隔。",
+  "boundary": "原厂资料与离线回放，未上板。例子使用理想正交方波，不是芯片的实测延迟或转速上限。",
+  "takeaway": "查正交计数不能只数脉冲；漏不漏和先后对不对，要分别验收。"
+};
