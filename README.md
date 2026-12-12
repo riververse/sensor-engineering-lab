@@ -1,5 +1,13 @@
 # 传感器工程实验室
 
+首页从编码器进入，采集板移到「原理实验」，工程案例可按故障和厂商台架结果筛选。资料页按厂商折叠，输入型号可直接查找。
+
+## 编码器专题
+
+从 [光学读头](encoder/#optical)、[磁学读头](encoder/#magnetic) 或 [电感读头](encoder/#inductive) 开始，再看 [正余弦相位](encoder/#phase)、[游标](encoder/#vernier)、[M/N/S 解算](encoder/#mns)、[工程验证](encoder/#validation) 与 [故障案例](encoder/#faults)。实验采用教学合成数据。码道周期取自 iC-MNF Rev C2 表 104 的一种配置，公式为教学推导，未复现芯片内部实现。
+
+运行 `node encoder.test.cjs` 可检查整圈、跨零、误差注入与增益校正。最近阅读位置仅写入本机 `river.sensor.reading.v1`，不会上传或改变原课程的完成记录。
+
 A mobile-friendly, browser-only learning workbench for sensor measurement engineering. The six interactive lessons use generic ideal models and synthetic data. A separate engineering-case collection summarizes source-checked vendor bench reports and a manual/driver-based failure-recovery design, without claiming an in-house hardware reproduction.
 
 ## Lessons

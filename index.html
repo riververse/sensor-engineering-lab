@@ -4,19 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#faf8f1">
-  <meta name="description" content="四十八篇来源核验工程案例，按读数漂移、串道旧值、丢样停流等现象查找厂商方案、验证依据与适用边界。另有六节交互实验和 MCU 采样时序。">
+  <meta name="description" content="先拆解编码器，读懂光学、磁学、电感与三码道解算。四十八篇来源核验工程案例，按漂移、串道、丢样等现象查方案，在采集板上验证思路。">
   <title>传感器工程实验室 · Sensor Engineering Lab</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=20261212.10">
   <link rel="stylesheet" href="bench-journal.css?v=20261212.10">
+  <link rel="stylesheet" href="reader.css?v=20261212.12">
+  <script defer src="encoder/plate.js?v=20261212.12"></script>
   <script defer src="models.js?v=20261017.6"></script>
   <script defer src="content.js?v=20261017.6"></script>
   <script defer src="engineering-cases.js?v=20261212.1"></script>
   <script defer src="mcu-timing.js?v=20261017.6"></script>
   <script defer src="app.js?v=20261212.1"></script>
   <script defer src="case-fieldguide.js?v=20261212.10"></script>
-  <script defer src="bench-scope.js?v=20261212.10"></script>
-  <script defer src="bench-reading.js?v=20261212.10"></script>
+  <script defer src="bench-scope.js?v=20261212.12"></script>
+  <script defer src="bench-reading.js?v=20261212.12"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -30,9 +32,10 @@
     </div>
     <nav aria-label="主导航">
       <a href="#home" data-nav="home">首页</a>
+      <a href="encoder/">编码器</a>
       <a href="#cases" data-nav="cases">工程案例</a>
       <a href="#path" data-nav="path">原理实验</a>
-      <a href="#sources" data-nav="sources">参考资料</a>
+      <a href="#sources" data-nav="sources">资料</a>
     </nav>
   </header>
   <main id="main" tabindex="-1"></main>

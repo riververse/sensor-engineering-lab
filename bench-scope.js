@@ -349,7 +349,7 @@ function createPlate(root) {
   const figure='<img src="sampling-plate.svg" width="780" height="356" alt="测量探头与采集板的等轴测插画，依次标注探头、运放和模数转换器">';
   plate.innerHTML=`
     <div class="plate-copy">
-      <h1 tabindex="-1">传感器工程</h1>
+      <h2>在采集板上找测点</h2>
       <p aria-live="polite" aria-atomic="true"><strong class="inspection-question"></strong><span class="inspection-hint"></span></p>
       <div class="inspection-actions">
         <a class="start-case" href="#case/adi-mux-order-memory">看排查过程 <span aria-hidden="true">→</span></a>
@@ -401,7 +401,7 @@ function createPlate(root) {
     if(event.target.closest('a')||(onBackdrop&&outside(event)))dialog.close();
     onBackdrop=false;
   });
-  root.prepend(plate);
+  root.querySelector('.page-head').after(plate);
   inspectBoard(plate,entries);
 }
 
@@ -410,6 +410,7 @@ function createPlate(root) {
 function render(event){
   const root=document.querySelector('#main');
   const route=location.hash.slice(1);
+  if(route==='path'){createPlate(root);return;}
   const instrument=root.querySelector('#hero-instrument');
   if(!instrument)return;
   const channel=route.match(/^scope\/(driver|adc)$/)?.[1];
@@ -430,7 +431,18 @@ function render(event){
   }else{
     const preview=root.querySelector('.case-preview');
     root.replaceChildren(preview);
-    createPlate(root);
+    const intro=document.createElement('section');
+    intro.className='engine-cover';
+    intro.innerHTML=`
+      <div class="intro-copy">
+        <span class="eyeline">首选专题　/　位置测量</span>
+        <h1 tabindex="-1">编码器工程</h1>
+        <p>轴只转了一点，角度为什么会跳一格？先看光学、磁学与电感读头的区别，再给码道加一点偏差，找出选错位置的那一步。</p>
+        <div class="intro-actions"><a class="primary" href="encoder/">拆解一只编码器 →</a><a class="text-link" href="encoder/#mns">试试三码道解算 ↗</a></div>
+      </div>
+      <figure data-disc></figure>`;
+    root.prepend(intro);
+    window.EncoderPlate(intro.querySelector('figure'));
   }
   if(event&&document.activeElement===document.body)root.querySelector('h1').focus({preventScroll:true});
 }

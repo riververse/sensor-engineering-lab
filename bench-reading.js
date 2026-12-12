@@ -15,6 +15,28 @@
   const comparisons=new Map();
   const briefStages=new Map();
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  // 跨会话只保存最近阅读的章节和相对位置，搜索词、型号筛选和测量数据仍只在内存中。
+  const readingKey='river.sensor.reading.v1';
+  let resume=null,saveCurrent;
+  function loadReading(){
+    try{return JSON.parse(localStorage.getItem(readingKey));}catch{return null;}
+  }
+  function updateResume(root){
+    root.querySelector('.resume-link')?.remove();
+    const saved=loadReading();
+    if(!saved||typeof saved.title!=='string')return;
+    const a=node('a','继续阅读　'+saved.title+' →','resume-link');
+    if(saved.route==='encoder'&&/^[a-z]+$/.test(saved.chapter)){
+      a.href='encoder/?resume#'+saved.chapter;
+    }else if(/^(case|lesson)\/[\w-]+$|^timing$/.test(saved.route)){
+      a.href='#'+saved.route;
+      a.addEventListener('click',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.button)resume=saved;});
+    }else return;
+    root.querySelector('.intro-copy')?.append(a);
+  }
+  window.addEventListener('pageshow',()=>updateResume(document.querySelector('#main')));
+  window.addEventListener('pagehide',()=>saveCurrent?.());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCurrent?.();});
   // 只在同页切换时交接图版镜片。直接访问、刷新、复制链接仍使用普通标题。
   let handoff;
   function reveal(el,from,ms,delay=0){
@@ -62,6 +84,7 @@
   const positionKey=route=>route.startsWith('scope/')?'scope':route||'home';
   let previous=positionKey(location.hash.slice(1));
   window.addEventListener('popstate',()=>{
+    saveCurrent?.();
     const context=document.querySelector('.case-context');
     positions.set(previous,{y:scrollY,contextOpen:!!context?.open});
     previous=positionKey(location.hash.slice(1));
@@ -88,6 +111,7 @@
    * 提交时将相同条件带到完整索引。新检索不沿用上次的厂商和实验限制。
    */
   function homeSearch(root) {
+    updateResume(root);
     const form=node('form','','case-lookup');
     form.setAttribute('role','search');
     form.innerHTML=`<input type="search" aria-label="按现象或型号查案例" autocomplete="off" placeholder="输入现象或型号，如温度漂移">
@@ -95,12 +119,12 @@
     const input=form.querySelector('input');
     input.value=homeQuery;
     const preview=root.querySelector('.case-preview');
-    const featured=['ti-tipd120','st-an4073','ti-ads131m04-time-identity'];
+    const featured=['stm32f103-quadrature-filter-order','adi-mux-order-memory','ti-ads131m04-time-identity'];
     const all=Array.from(guide.values());
     const results=node('div','','field-examples');
     const more=node('a','','text-link');
     more.href='#cases';
-    const heading=node('h2','按现象找案例');
+    const heading=node('h2','按故障找案例');
     more.setAttribute('aria-live','polite');
     const head=node('div','','lookup-head');
     head.append(heading,form,more);
@@ -143,7 +167,7 @@
         tag.append(arrow);
         link.append(tag,title);
         // 数字与单位作为同一组换行，避免窄屏把单位单独挤到下一行。
-        link.append(node('p',source.replace(/(\d) (?=(?:LSB|V|ms|µs|µV|kHz|MHz)\b)/g,'$1\u00a0')),node('small',kind));
+        link.append(node('small','看排查过程 →'));
         results.append(link);
       }
     }
@@ -160,6 +184,23 @@
       if(!results.querySelector('a'))input.value='';
       setQuery();
     });
+    results.addEventListener('click',e=>{if(e.target.closest('a'))setQuery();});
+    input.addEventListener('input',()=>{homeTopic='';show();});
+    show();
+    const directions=node('nav','','directions');
+    directions.setAttribute('aria-label','选择阅读方向');
+    directions.innerHTML=`
+      <a href="encoder/#optical"><strong>学读头原理 →</strong><span>光学、磁学与电感怎样读出角度</span></a>
+      <a href="#path"><strong>动手做实验 →</strong><span>在采集板上选测点，验证误差</span></a>
+      <a href="#cases" data-bench><strong>看厂商方案 →</strong><span>只看有台架结果的工程案例</span></a>`;
+    directions.querySelector('[data-bench]').onclick=()=>{
+      Object.assign(queries.cases,{words:'',maker:'',lesson:'',topic:'',bench:true});
+      newLookup=true;
+    };
+    preview.after(directions);
+  }
+
+  function bindPlate(root){
     root.querySelector('.start-case').addEventListener('click',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button||e.defaultPrevented)return;
       Object.assign(queries.cases,{words:'',maker:'',lesson:'',topic:'',bench:false});
@@ -167,13 +208,6 @@
       rememberLens(e.currentTarget);
       newLookup=true;
     });
-    results.addEventListener('click',e=>{if(e.target.closest('a'))setQuery();});
-    input.addEventListener('input',()=>{homeTopic='';show();});
-    show();
-    const principles=node('a','','home-principles');
-    principles.href='#path';
-    principles.append(node('strong','原理实验'),node('span','从输入、采样到标定，动手看误差怎样产生。'),node('span','六节实验 →'));
-    preview.after(principles);
   }
 
   /** 目录只展示各篇最有辨识度的工况和出处。完整背景、做法和验收清单在正文中保留。 */
@@ -413,7 +447,14 @@
     title.tabIndex=-1;
     title.focus({preventScroll:true});
     const height=article.querySelector('.chapter-nav')?.offsetHeight||0;
-    window.scrollTo({top:section.getBoundingClientRect().top+scrollY-height-14,behavior:'instant'});
+    positionChapter(section,section.getBoundingClientRect().top+scrollY-height-14);
+  }
+
+  // 短跳保留相邻段落的空间关系，跨越整屏直接定位，标题轻微显现以提示落点。
+  function positionChapter(section,top){
+    const short=Math.abs(scrollY-top)<innerHeight;
+    window.scrollTo({top,behavior:short&&!reduce.matches?'smooth':'instant'});
+    if(!short)reveal(section.querySelector('h2,h1'),{opacity:.55,transform:'translateY(5px)'},210);
   }
   /**
    * 根据页面所列条目建立本地检索。案例支持现象、台架来源、芯片、关键词和所属实验组合筛选。
@@ -421,6 +462,25 @@
    */
   function addSearch(root, route, cases, lessons) {
     const sourcePage=route==='sources';
+    // 专题手册进入资料搜索。从厂商目录也能直接回到引用段落。
+    if(sourcePage){
+      const first=root.querySelector('.resource');
+      const refs=[
+        ['iC-Haus','iC-MNF 绝对式编码器','M/N/S 三码道游标解算与容差，Rev C2 表 104–106。','https://www.ichaus.de/wp-content/uploads/MNF_datasheet_C2en.pdf#page=65','mns'],
+        ['Renishaw','光学编码器问答','模拟正交、数字输出与增量位置的区别。','https://www.renishaw.com/en/optical-encoders-frequently-asked-questions--34674','optical'],
+        ['TI','TMAG5170 霍尔传感器','磁编码器两轴增益调整，§8.2.1.1。','https://www.ti.com/lit/ds/symlink/tmag5170.pdf#page=49','magnetic'],
+        ['Microchip','LX34070 评估板指南','电感编码器接收信号与解调方式，§2.2。','https://ww1.microchip.com/downloads/en/DeviceDoc/LX34070-User-Guide-50003267.pdf#page=11','inductive'],
+        ['Renesas','ZMID520x 电感位置传感器','电感编码器线圈与导电靶片中的涡流，§6.1。','https://www.renesas.com/en/document/dst/zmid520x-datasheet#page=9','inductive']
+      ];
+      for(const [maker,title,desc,url,chapter] of refs){
+        const article=node('article','','resource');
+        const body=node('div',''),source=node('a','打开官方资料 ↗','source-link'),read=node('a','回到专题解读 →','source-link');
+        source.href=url;source.target='_blank';source.rel='noopener noreferrer';
+        read.href='encoder/#'+chapter;
+        body.append(node('h2',title),node('p',desc),source,read);
+        article.append(node('span',maker,'maker'),body);first.before(article);
+      }
+    }
     const filter=queries[route];
     const list=root.querySelector('.case-list');
     const cards=Array.from(root.querySelectorAll(sourcePage?':scope > .resource':'.case-card'));
@@ -477,6 +537,23 @@
     }
     (list||cards[0]).before(form,status);
 
+    // 资料按厂商收起，筛选时只展开有命中的厂商。资料行仍是原节点，可由站内搜索直接检索。
+    const groups=[];
+    if(sourcePage){
+      root.querySelector('.page-head .lede').textContent='查具体手册时，输入器件型号或展开厂商目录。学习原理可直接看编码器专题，定位故障可按现象找案例。';
+      const byMaker=new Map();
+      for(const row of rows){
+        if(!byMaker.has(row.maker)){
+          const group=node('details','','source-group');
+          const title=node('summary','');
+          group.append(title);root.querySelector('.privacy-note').before(group);
+          const entry={group,title,maker:row.maker,items:[]};
+          groups.push(entry);byMaker.set(row.maker,entry);
+        }
+        const entry=byMaker.get(row.maker);
+        entry.group.append(row.card);entry.items.push(row.card);
+      }
+    }
     function update() {
       const terms=termsFor(filter.words);
       for(const chip of chips.children) {
@@ -491,6 +568,11 @@
             (filter.bench&&row.row.kind!=='厂商台架') ||
             !matches(row.words,terms));
         if(!row.card.hidden) n++;
+      }
+      for(const {group,title,maker,items} of groups){
+        const count=items.filter(card=>!card.hidden).length;
+        group.hidden=!count;group.open=!!(count&&(filter.maker||filter.words.trim()));
+        title.textContent=maker+'　'+count+' 份';
       }
       const scope=[topics[filter.topic],filter.bench?'厂商台架':''].filter(Boolean).join(' · ');
       status.textContent=(scope?scope+'　':'')+(n?`显示 ${n} / ${rows.length} ${sourcePage?'条参考资料':'篇工程案例'}`:'没有匹配的结果。试试缩短关键词或重置筛选。');
@@ -557,11 +639,27 @@
       const target=el.querySelector('h1,h2')||el;
       target.tabIndex=-1;
       target.focus({preventScroll:true});
-      window.scrollTo({top:el===head?0:el.getBoundingClientRect().top+scrollY-nav.offsetHeight-14,behavior:'instant'});
+      positionChapter(el,el===head?0:el.getBoundingClientRect().top+scrollY-nav.offsetHeight-14);
     }
     select.addEventListener('change',()=>jump(sections[Number(select.value)]));
     nav.querySelector('button').addEventListener('click',()=>jump(head));
-    let frame=0;
+    let frame=0,timer;
+    const route=location.hash.slice(1);
+    saveCurrent=()=>{
+      if(!root.contains(head))return;
+      const point=nav.offsetHeight+16;
+      const chapter=sections.findLastIndex(s=>s.getBoundingClientRect().top<=point+2);
+      const s=sections[chapter];
+      const offset=s?Math.min(1,Math.max(0,(point-s.getBoundingClientRect().top)/s.offsetHeight)):0;
+      const title=head.querySelector('h1').textContent.trim();
+      try{localStorage.setItem(readingKey,JSON.stringify({route,chapter,title,offset}));}catch{}
+    };
+    if(resume?.route===route){
+      const section=sections[resume.chapter];
+      const top=section?section.getBoundingClientRect().top+scrollY-nav.offsetHeight-16+section.offsetHeight*(+resume.offset||0):0;
+      positions.delete(positionKey(route));resume=null;
+      window.scrollTo({top,behavior:'instant'});
+    }
     function paint(){
       frame=0;
       let current=-1;
@@ -570,6 +668,7 @@
       if(document.activeElement!==select) select.selectedIndex=current+1;
       const end=root.getBoundingClientRect().bottom+scrollY-innerHeight;
       bar.style.transform=`scaleX(${Math.min(1,scrollY/Math.max(1,end))})`;
+      clearTimeout(timer);timer=setTimeout(saveCurrent,250);
     }
     const sync=()=>{if(!frame) frame=requestAnimationFrame(paint);};
     select.addEventListener('blur',sync);
@@ -577,6 +676,7 @@
     window.addEventListener('resize',sync);
     sync();
     cleanup=()=>{
+      clearTimeout(timer);saveCurrent=null;
       window.removeEventListener('scroll',sync);
       window.removeEventListener('resize',sync);
       cancelAnimationFrame(frame);
@@ -739,10 +839,11 @@
     cleanup?.(); cleanup=null;
     const root=document.querySelector('#main');
     const route=location.hash.slice(1);
-    const position=positions.get(positionKey(route));
+    const position=resume?.route===route?null:positions.get(positionKey(route));
     const freshLookup=route==='cases'&&newLookup;
     clarifyHeadings(root,route);
-    if(root.querySelector('.atlas-plate'))homeSearch(root);
+    if(root.querySelector('.engine-cover'))homeSearch(root);
+    if(root.querySelector('.atlas-plate'))bindPlate(root);
     const article=root.querySelector('.engineering-case');
     if(article)caseBrief(article);
     const lessons={driver:'输入与运放驱动',adc:'ADC 采样与建立',reference:'参考电压与读数',error:'误差与重复性',calibration:'零点与增益标定',debug:'从波形找到问题'};

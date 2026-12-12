@@ -28,8 +28,11 @@ for(const c of cases){
 }
 ok(index.indexOf('engineering-cases.js')>index.indexOf('content.js')&&index.indexOf('engineering-cases.js')<index.indexOf('app.js'),'data loads before renderer');
 ok(index.includes('data-nav="cases"'),'top navigation includes cases');
-for(const asset of ['style.css','bench-journal.css','case-fieldguide.js','bench-scope.js','bench-reading.js']){
+for(const asset of ['style.css','bench-journal.css','case-fieldguide.js']){
   ok(index.includes(asset+'?v=20261212.10'),'refresh current reading interface '+asset);
+}
+for(const asset of ['reader.css','encoder/plate.js','bench-scope.js','bench-reading.js']){
+  ok(index.includes(asset+'?v=20261212.12'),'refresh encoder and reading interface '+asset);
 }
 ok(css.includes('.paused .hero-sweep,.paused .hero-sample{animation-play-state:paused}'),'animation pause rule preserved');
 ok(app.includes("const KEY='sensor-engineering-lab:v1'"),'local progress storage namespace preserved');

@@ -1,0 +1,208 @@
+/* 所有图均由当前读数驱动。变更预设只更新本实验，不重绘正文或移动滚动位置。 */
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const {mod,circular,tracks,decode,pair}=window.EncoderModel;
+const muted=matchMedia('(prefers-reduced-motion:reduce)');
+const teal='#175e51',amber='#b75921';
+const fixed=(v,d=2)=>Number(v.toFixed(d)).toString();
+const degrees=(v,d=2)=>fixed(v,d)+'°';
+const err=(a,b)=>circular((a-b)/360)*360;
+const loop=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const text=(x,y,t,color=teal)=>'<text x="'+x+'" y="'+y+'" font-size="18" fill="'+color+'">'+t+'</text>';
+const dot=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+const path=(points,c,width=2)=>'<path stroke="'+c+'" d="'+points+'" fill="none" stroke-width="'+width+'"/>';
+const stroke=(x,y,x1,y1,c=teal,w=1.5)=>path('M'+x+' '+y+'L'+x1+' '+y1,c,w);
+function metrics(id,rows){
+  $(id).innerHTML=rows.map(([label,value])=>'<div>'+label+'<b>'+value+'</b></div>').join('');
+}
+function choice(attr,select,initial){
+  const buttons=[...document.querySelectorAll('button[data-'+attr+']')];
+  function change(i){
+    buttons.forEach((b,index)=>b.setAttribute('aria-pressed',String(index===i)));
+    select(buttons[i].dataset[attr]);
+  }
+  buttons.forEach((button,i)=>button.onclick=()=>change(i));
+  change(initial);
+}
+// 剖面图的箭头只表示能量或信号传递方向，几何尺寸没有比例关系。
+const diagrams={
+  optical:[text(20,35,'发光器')+text(241,29,'移动光栅')+text(448,34,'接收阵列')+
+    dot(49,94,20,amber)+loop(5,i=>stroke(69,94,234,49+i*22,amber,1.8))+
+    loop(5,i=>'<rect x="232" y="'+(38+i*23)+'" width="16" height="13" fill="'+teal+'"/>')+
+    loop(4,i=>stroke(248,55+i*23,464,55+i*23,amber,3))+
+    loop(4,i=>'<rect x="466" y="'+(44+i*23)+'" width="30" height="19" fill="'+teal+'"/>')+
+    path('M284 62V132m-9-10 9 10 9-10',teal),'透射式剖面示意。透过刻线的光落在固定阵列上。'],
+  magnetic:[text(30,31,'径向充磁')+text(289,31,'磁场分量')+
+    '<path d="M48 76a54 54 0 0 1 94 54Z" fill="'+amber+'"/><path d="M48 76a54 54 0 0 0 94 54Z" fill="'+teal+'"/>'+
+    text(60,126,'S','#fff')+text(111,84,'N','#fff')+
+    path('M188 61Q246 104 190 147m17-2-17 2 1-17',amber)+
+    path('M283 143H495m-9-6 9 6-9 6M311 158V47m-6 9 6-9 6 9',teal)+
+    path('M311 143L436 72M424 73L436 72L431 84',amber,3)+
+    '<path d="M311 72H436V143" stroke="'+teal+'" fill="none" stroke-dasharray="4 4"/>'+text(498,150,'Bx')+text(267,58,'By'),
+    '轴端磁铁俯视示意。橙色箭头是传感器平面上的磁场方向。'],
+  inductive:[text(30,31,'交变激励')+text(224,31,'导电靶片')+text(409,31,'接收绕组')+
+    '<rect x="176" y="47" width="173" height="21" rx="3" fill="#c88b55"/>'+
+    loop(3,i=>path('M'+(169+i*6)+' 51q-56-14-82 37t63 60',teal,1.3))+
+    loop(3,i=>path('M'+(357+i*5)+' 57q55-6 89 36t-77 55',teal,1.4))+
+    loop(3,i=>'<ellipse cx="266" cy="123" rx="'+(172-i*13)+'" ry="'+(32-i*5)+'" fill="none" stroke="'+amber+'" stroke-width="2"/>')+
+    path('M155 125q54-57 112 0t110 0M155 125q54 57 112 0t110 0',teal,3),
+    '导电靶片与板上绕组的空间关系。靶片移动时，两组绕组的感应量改变。']
+};
+for(const f of document.querySelectorAll('[data-kind]')){
+  const [drawing,caption]=diagrams[f.dataset.kind];
+  f.innerHTML='<svg viewBox="0 0 550 174" aria-hidden="true">'+drawing+'</svg><figcaption>'+caption+'</figcaption>';
+}
+const phase=$('phase-control');
+let gain,offset;
+function drawPair(){
+  const a=+phase.value,{x,y,raw,fixed:corrected}=pair(a,gain,offset),s=(y-offset)/gain;
+  $('phase-value').textContent=degrees(a);
+  const draw=(fn,c)=>path(loop(121,i=>(i?'L':'M')+fixed(237+i*2.2)+' '+fixed(97-71*fn(i*Math.PI/60))),c,2.2);
+  $('locus').innerHTML=path('M8 97H206M106 5V190M237 97H501','#a6b7ad')+
+    '<circle cx="106" cy="97" r="76" stroke="'+teal+'" fill="none" stroke-width="2"/>'+
+    '<ellipse cx="106" cy="'+(97-76*offset)+'" rx="76" ry="'+(76*gain)+'" stroke="'+amber+'" fill="none" stroke-dasharray="6 3" stroke-width="2"/>'+
+    stroke(106,97,106+76*x,97-76*y,amber)+dot(106+76*x,97-76*y,6,amber)+dot(106+76*x,97-76*s,4,teal)+
+    draw(Math.cos,'#67778a')+draw(t=>gain*Math.sin(t)+offset,amber)+draw(Math.sin,teal)+
+    stroke(237+a/360*264,14,237+a/360*264,180,teal)+
+    text(58,209,'X / Y 相图')+text(244,209,'X 余弦','#67778a')+text(329,209,'Y 原始',amber)+text(418,209,'Y 修正');
+  metrics('pair-values',[['原始相位',degrees(raw)],['校正相位',degrees(corrected)],['原始误差',degrees(err(raw,a))]]);
+  $('pair-notes').textContent='此处 Y = '+gain+' × sin(相位) + '+offset+'。先减 '+offset+'，再除以 '+gain+'。演示已知增益和偏置，实机须先估计这两个参数。';
+}
+phase.oninput=drawPair;
+choice('pair',v=>{gain=v==='ideal'?1:.72;offset=v==='offset'?.14:0;drawPair();},2);
+
+const vernier=$('vernier-control');
+function drawV(){
+  const a=+vernier.value,{m,n}=tracks(a,16,4),x=84+452*a/360;
+  $('v-angle').textContent=degrees(a);
+  $('ruler').innerHTML=[16,15].map((count,i)=>{
+    const y=28+i*59;
+    return text(12,y+23,i?'N · 15':'M · 16')+loop(count,k=>'<rect x="'+(84+k*452/count)+'" y="'+y+'" width="'+(452/count-2)+'" height="33" fill="'+(i?'#a6c9b8':teal)+'"/>');
+  }).join('')+stroke(x,12,x,131,amber,3)+dot(x,12,5,amber)+text(77,152,'0°')+text(486,152,'360°');
+  metrics('vernier-values',[['M 相位',degrees(m*360)],['N 相位',degrees(n*360)],['差相还原',degrees(mod(m-n)*360)]]);
+}
+vernier.oninput=drawV;
+$('next-period').onclick=()=>{vernier.value=mod(+vernier.value+22.5,360);drawV();};
+$('v-reset').onclick=()=>{vernier.value=11.25;drawV();};drawV();
+
+const angle=$('angle-control');
+let nError,sError;
+function drawDecode(){
+  const a=+angle.value,r=tracks(a,1024,32,nError,sError);
+  const {q,z,k,i,angle:t,directAngle,intermediate:u}=decode(r);
+  $('angle-value').textContent=degrees(a);
+  $('decode-map').innerHTML=['m','n','s'].map((id,index)=>{
+    const y=18+index*35,c=[teal,amber,'#516991'][index],length=r[id]*372;
+    return text(16,y+6,id.toUpperCase(),c)+stroke(51,y,423,y,'#d9e0d6',9)+stroke(51,y,51+length,y,c,9)+
+      dot(51+length,y,6,c)+text(440,y+6,degrees(r[id]*360),c);
+  }).join('')+stroke(51,125,423,125,'#97aaa0')+loop(33,i=>stroke(51+372*i/32,121,51+372*i/32,131))+
+  dot(51+372*a/360,115,5,teal)+dot(51+372*t/360,137,5,amber)+text(18,159,'整圈')+text(206,159,'● 真实位置')+text(341,159,'● 三码道输出',amber);
+  const d=err(t,a),dd=err(directAngle,a);
+  metrics('decoded',[['双道输出',degrees(directAngle,5)],['三码道输出',degrees(t,5)],['三码道误差',degrees(d,6)]]);
+  $('diagnosis').textContent=nError===1?'双道已错 '+Math.round(Math.abs(dd)*1024/360)+' 个主道周期，分段道仍能把候选角锁回正确位置。':
+    nError?'粗位置跨过半段边界，错了一段，也就是 32 个主道周期。':
+    sError?'段内位置偏移导致选错一个主道周期。放大看读数，整圈图上的两点几乎对齐。':'无注入误差，两种解算都选对了主道周期。';
+  $('calculation').innerHTML='<p>① 整圈粗位置 q = '+fixed(q,8)+'，段内位置 z = '+fixed(z,8)+'。</p>'+
+    '<p>② 32q − z = '+fixed(32*q-z,6)+'，取整并回绕后，段号 k = '+k+'，中间位置 u = '+fixed(u,9)+'。</p>'+
+    '<p>③ 1024u − m = '+fixed(1024*u-r.m,6)+'，主道序号 i = '+i+'。加上 m = '+fixed(r.m,7)+'，得到 '+degrees(t,7)+'。段号和主道序号从 0 开始。</p>';
+}
+angle.oninput=drawDecode;
+choice('errors',str=>{[nError,sError]=str.split(',').map(Number);drawDecode();},0);
+$('save-trace').onclick=()=>{
+  const rows=['机械角度,N附加电角度,S附加电角度,M周期相位,N周期相位,S周期相位,段号,主道序号,双道机械角,三码道机械角,三码道圆周误差'];
+  for(const a of [0,.02,11.25,+angle.value,180,359.98])for(const [n,s] of [[0,0],[1,0],[6.5,0],[0,6.5]]){
+    const r=tracks(a,1024,32,n,s),d=decode(r);
+    rows.push([a,n,s,r.m,r.n,r.s,d.k,d.i,d.directAngle,d.angle,err(d.angle,a)].map(v=>fixed(v,10)).join(','));
+  }
+  const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='编码器教学样本.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+
+// 阅读进度按章节和章内比例保存。大跨度切换直接对齐新标题，短距离用浏览器滚动。
+// 原生前进/后退保留滚动位置，不把读者滚过的每一节都塞进浏览历史。
+const nav=document.querySelector('.encoder-nav'),select=nav.querySelector('select');
+const sections=[...document.querySelectorAll('article>section')];
+const links=sections.map(s=>nav.querySelector('[href="#'+s.id+'"]'));
+const key='river.sensor.reading.v1';
+sections.forEach((s,i)=>{
+  const name=links[i].textContent;
+  select.add(new Option(String(i+1).padStart(2,'0')+'　'+name,s.id));
+});
+function inset(){return nav.querySelector('label').offsetHeight?nav.offsetHeight+14:24;}
+let current=-1,pending=0,timer;
+function store(){
+  const s=sections[current];
+  if(!s||scrollY<60)return;
+  const offset=Math.max(0,Math.min(1,(inset()-s.getBoundingClientRect().top)/s.offsetHeight));
+  // 以段落作锚点，展开公式区、窄屏重排或字号变化时，按整章比例会偏离数屏。
+  const block=Math.max(0,[...s.children].findLastIndex(el=>el.getBoundingClientRect().top<=inset()+2));
+  const el=s.children[block];
+  const fraction=Math.max(0,Math.min(1,(inset()-el.getBoundingClientRect().top)/Math.max(1,el.offsetHeight)));
+  const expanded=[...document.querySelectorAll('article details')].map(d=>d.open);
+  try{localStorage.setItem(key,JSON.stringify({route:'encoder',chapter:s.id,title:'编码器 · '+links[current].textContent,offset,block,fraction,expanded}));}catch{}
+}
+function paint(){
+  pending=0;
+  const bottom=scrollY+innerHeight>=document.documentElement.scrollHeight-2;
+  // 地址栏切换片段时浏览器叠加 scroll-padding 和 scroll-margin，留白比目录点击更大。
+  // 两种入口都以相同章节高亮，避免标题已就位但目录指向上一节。
+  const point=Math.max(96,inset()+5);
+  const i=bottom?sections.length-1:Math.max(0,sections.findLastIndex(s=>s.getBoundingClientRect().top<=point));
+  if(current!==i){
+    current=i;
+    links.forEach((link,k)=>k===i?link.setAttribute('aria-current','location'):link.removeAttribute('aria-current'));
+    if(document.activeElement!==select)select.value=sections[i].id;
+  }
+  nav.style.setProperty('--read',Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));
+  clearTimeout(timer);timer=setTimeout(store,240);
+}
+function sync(){if(!pending)pending=requestAnimationFrame(paint);}
+function jump(target,offset=0,initial=false){
+  const top=target.id==='top'?0:target.getBoundingClientRect().top+scrollY-inset()+offset*target.offsetHeight;
+  const short=Math.abs(top-scrollY)<innerHeight;
+  const heading=target.querySelector('h2,h1');
+  if(!initial){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+  window.scrollTo({top,behavior:short&&!muted.matches&&!initial?'smooth':'instant'});
+  if(!short&&!muted.matches&&!initial)heading.animate([{opacity:.6,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:235,easing:'ease-out'});
+  sync();
+}
+function navigate(id){
+  const target=$(id);
+  if(!target)return;
+  if(location.hash!=='#'+id)history.pushState(null,'','#'+id);
+  jump(target);
+}
+document.addEventListener('click',event=>{
+  const a=event.target.closest('a[href^="#"]');
+  if(!a||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();navigate(a.hash.slice(1));
+});
+select.onchange=()=>navigate(select.value);
+select.onblur=()=>{if(current>=0)select.value=sections[current].id;};
+window.addEventListener('scroll',sync,{passive:true});
+window.addEventListener('resize',sync);
+window.addEventListener('pagehide',store);
+window.addEventListener('pageshow',e=>{if(e.persisted)sync();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)store();});
+const target=$(location.hash.slice(1));
+if(target&&sections.includes(target)&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward'){
+  let offset=0,block,fraction;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(location.search==='?resume'&&saved?.route==='encoder'&&saved.chapter===target.id){
+      offset=Math.min(1,Math.max(0,+saved.offset||0));
+      if(Number.isInteger(saved.block))block=target.children[saved.block];
+      fraction=Math.min(1,Math.max(0,+saved.fraction||0));
+      document.querySelectorAll('article details').forEach((d,i)=>{d.open=saved.expanded?.[i]===true;});
+    }
+  }catch{}
+  // 浏览器首次解析片段可能晚于脚本。load 之后再确定粘性导航的高度。
+  window.addEventListener('load',()=>requestAnimationFrame(()=>{
+    if(block)offset=(block.getBoundingClientRect().top-target.getBoundingClientRect().top+fraction*block.offsetHeight)/target.offsetHeight;
+    jump(target,offset,true);
+  }),{once:true});
+}
+sync();
+})();
