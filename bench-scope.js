@@ -382,13 +382,50 @@ function createPlate(root) {
       <p class="plate-note">教学示意图，仅说明测量链的组成。元件位置与印制线条不代表实际电路。</p>
     </dialog>`;
   const dialog=plate.querySelector('dialog');
+  const thumb=plate.querySelector('.plate-enlarge img');
+  const zoom=dialog.querySelector('.plate-scroll');
+  const image=zoom.querySelector('img');
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let motion,closing=false;
+  /**
+   * 放大和回位都以同一测点为锚。先设置横向取景和对话框真实尺寸，再反推起始位置。
+   * 手动平移后关闭会重新测量，途中按 Esc 则从当前比例倒放，避免闪回大图。
+   */
+  function transition(opening){
+    if(!opening&&closing)return;
+    closing=!opening;
+    const finish=()=>{
+      motion=null;
+      if(closing){dialog.close();closing=false;}
+    };
+    if(reduce.matches||!dialog.animate||document.hidden){motion?.cancel();finish();return;}
+    if(!opening&&motion?.playState==='running'){motion.reverse();return;}
+    const small=thumb.getBoundingClientRect(),large=image.getBoundingClientRect();
+    if(!small.width||!large.width||small.bottom<=0||small.top>=innerHeight){finish();return;}
+    const frame=dialog.getBoundingClientRect(),scale=small.width/large.width;
+    const dx=small.left-frame.left-(large.left-frame.left)*scale;
+    const dy=small.top-frame.top-(large.top-frame.top)*scale;
+    const start={transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',opacity:.25};
+    const end={transform:'none',opacity:1};
+    motion=dialog.animate(opening?[start,end]:[end,start],{
+      duration:opening?285:205,easing:opening?'cubic-bezier(.2,.74,.24,1)':'ease-in'
+    });
+    motion.onfinish=finish;
+  }
   plate.querySelector('.plate-enlarge').addEventListener('click',()=>{
+    if(dialog.open)return;
     dialog.showModal();
     dialog.scrollTop=0;
-    const zoom=dialog.querySelector('.plate-scroll');
-    zoom.scrollLeft=Math.max(0,(zoom.scrollWidth-zoom.clientWidth)*.76);
+    const selected=checks[inspected];
+    zoom.scrollLeft=image.offsetWidth*selected.x/780-zoom.clientWidth/2;
+    dialog.querySelectorAll('.plate-guide a').forEach((link,i)=>{
+      if(i===inspected)link.setAttribute('aria-current','true');
+      else link.removeAttribute('aria-current');
+    });
+    transition(true);
   });
-  dialog.querySelector('button').addEventListener('click',()=>dialog.close());
+  dialog.querySelector('button').addEventListener('click',()=>transition(false));
+  dialog.addEventListener('cancel',event=>{event.preventDefault();transition(false);});
   // 只在按下和松开都落在遮罩时关闭，避免拖动图片越界误关。
   function outside(event) {
     const bounds=dialog.getBoundingClientRect();
@@ -398,7 +435,8 @@ function createPlate(root) {
   let onBackdrop=false;
   dialog.addEventListener('pointerdown',event=>{onBackdrop=outside(event);});
   dialog.addEventListener('click',event=>{
-    if(event.target.closest('a')||(onBackdrop&&outside(event)))dialog.close();
+    if(event.target.closest('a')){motion?.cancel();motion=null;closing=false;dialog.close();}
+    else if(onBackdrop&&outside(event))transition(false);
     onBackdrop=false;
   });
   root.querySelector('.page-head').after(plate);

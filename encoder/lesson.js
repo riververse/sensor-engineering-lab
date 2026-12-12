@@ -54,23 +54,37 @@ for(const f of document.querySelectorAll('[data-kind]')){
   f.innerHTML='<svg viewBox="0 0 550 174" aria-hidden="true">'+drawing+'</svg><figcaption>'+caption+'</figcaption>';
 }
 const phase=$('phase-control');
-let gain,offset;
+let gain,offset,probe;
+// 切换误差条件才重建曲线。拖动时，左侧相图和右侧三个取样点共用同一次计算。
+// 前一组曲线只作短暂的对照，不对读数插值，连续切换也只保留最近一次。
+function pairAxes(){
+  const graph=$('locus'),old=graph.querySelector('.pair-data');
+  const draw=(fn,c)=>path(loop(121,i=>(i?'L':'M')+fixed(237+i*2.2)+' '+fixed(97-71*fn(i*Math.PI/60))),c,2.2);
+  graph.innerHTML=path('M8 97H206M106 5V190M237 97H501','#a6b7ad')+
+    '<circle cx="106" cy="97" r="76" stroke="'+teal+'" fill="none" stroke-width="2"/>'+
+    draw(Math.cos,'#67778a')+draw(Math.sin,teal)+
+    '<g class="pair-data"><ellipse cx="106" cy="'+(97-76*offset)+'" rx="76" ry="'+(76*gain)+'" stroke="'+amber+'" fill="none" stroke-dasharray="6 3" stroke-width="2"/>'+
+    draw(t=>gain*Math.sin(t)+offset,amber)+'</g><g class="pair-probe"></g>'+
+    text(58,209,'X / Y 相图')+text(244,209,'X 余弦','#67778a')+text(329,209,'Y 原始',amber)+text(418,209,'Y 修正');
+  probe=graph.querySelector('.pair-probe');
+  if(old&&old.animate&&!muted.matches){
+    old.removeAttribute('class');
+    graph.prepend(old);
+    old.animate([{opacity:.36},{opacity:0}],{duration:315,fill:'forwards'}).onfinish=()=>old.remove();
+  }
+}
 function drawPair(){
   const a=+phase.value,{x,y,raw,fixed:corrected}=pair(a,gain,offset),s=(y-offset)/gain;
   $('phase-value').textContent=degrees(a);
-  const draw=(fn,c)=>path(loop(121,i=>(i?'L':'M')+fixed(237+i*2.2)+' '+fixed(97-71*fn(i*Math.PI/60))),c,2.2);
-  $('locus').innerHTML=path('M8 97H206M106 5V190M237 97H501','#a6b7ad')+
-    '<circle cx="106" cy="97" r="76" stroke="'+teal+'" fill="none" stroke-width="2"/>'+
-    '<ellipse cx="106" cy="'+(97-76*offset)+'" rx="76" ry="'+(76*gain)+'" stroke="'+amber+'" fill="none" stroke-dasharray="6 3" stroke-width="2"/>'+
+  const u=237+a/360*264;
+  probe.innerHTML=
     stroke(106,97,106+76*x,97-76*y,amber)+dot(106+76*x,97-76*y,6,amber)+dot(106+76*x,97-76*s,4,teal)+
-    draw(Math.cos,'#67778a')+draw(t=>gain*Math.sin(t)+offset,amber)+draw(Math.sin,teal)+
-    stroke(237+a/360*264,14,237+a/360*264,180,teal)+
-    text(58,209,'X / Y 相图')+text(244,209,'X 余弦','#67778a')+text(329,209,'Y 原始',amber)+text(418,209,'Y 修正');
+    stroke(u,14,u,180,teal)+dot(u,97-71*x,7,'#67778a')+dot(u,97-71*y,5.5,amber)+dot(u,97-71*s,3.5,teal);
   metrics('pair-values',[['原始相位',degrees(raw)],['校正相位',degrees(corrected)],['原始误差',degrees(err(raw,a))]]);
   $('pair-notes').textContent='此处 Y = '+gain+' × sin(相位) + '+offset+'。先减 '+offset+'，再除以 '+gain+'。演示已知增益和偏置，实机须先估计这两个参数。';
 }
 phase.oninput=drawPair;
-choice('pair',v=>{gain=v==='ideal'?1:.72;offset=v==='offset'?.14:0;drawPair();},2);
+choice('pair',v=>{gain=v==='ideal'?1:.72;offset=v==='offset'?.14:0;pairAxes();drawPair();},2);
 
 const vernier=$('vernier-control');
 function drawV(){

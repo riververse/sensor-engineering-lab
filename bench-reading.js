@@ -83,11 +83,43 @@
   // 因此在前者读取旧页面的高度与折叠状态，不依赖各脚本注册顺序。
   const positionKey=route=>route.startsWith('scope/')?'scope':route||'home';
   let previous=positionKey(location.hash.slice(1));
+  let deviceMove;
+  // 首页和案例速览显示同一条器件标记。只记录可见标签，长文中途返回时不把视线拉回页首。
+  function captureDevice(from,to){
+    const entering=from==='home'&&to.startsWith('case/');
+    if(!entering&&!(to==='home'&&from.startsWith('case/')))return;
+    const route=entering?to:from;
+    const card=[...document.querySelectorAll('.field-example')].find(a=>a.hash==='#'+route);
+    const source=entering?card?.querySelector('.device-slip'):document.querySelector('.case-scene .device-slip');
+    if(!source)return;
+    const box=source.getBoundingClientRect();
+    if(box.bottom>0&&box.top<innerHeight)return {box,route,entering};
+  }
+  // 最终排版和滚动位置确定后再量落点。复用真正的文本节点，快速前进后退不会留下悬浮副本。
+  function placeDevice(article){
+    const {box,route,entering}=deviceMove;
+    const card=[...document.querySelectorAll('.field-example')].find(a=>a.hash==='#'+route);
+    const target=(entering?article:card)?.querySelector('.device-slip');
+    if(!target)return;
+    if(card){
+      card.getAnimations().forEach(a=>a.cancel());
+      card.focus({preventScroll:true});
+    }
+    const to=target.getBoundingClientRect();
+    if(reduce.matches||to.bottom<=0||to.top>=innerHeight)return;
+    reveal(target,{transform:'translate('+(box.x-to.x)+'px,'+(box.y-to.y)+'px)'},405);
+    if(entering){
+      reveal(target.nextElementSibling,{opacity:.05,transform:'translateX(-9px)'},230,145);
+      reveal(article.querySelector('.case-overview'),{opacity:.2,transform:'translateY(16px)'},285,95);
+    }else reveal(card.querySelector('h3'),{opacity:.3,transform:'translateY(6px)'},230,95);
+  }
   window.addEventListener('popstate',()=>{
     saveCurrent?.();
     const context=document.querySelector('.case-context');
     positions.set(previous,{y:scrollY,contextOpen:!!context?.open});
-    previous=positionKey(location.hash.slice(1));
+    const next=positionKey(location.hash.slice(1));
+    deviceMove=captureDevice(previous,next);
+    previous=next;
   });
   const fold = s => s.normalize('NFKC').toLowerCase();
   const makerName = name => name==='STMicroelectronics'?'ST':name;
@@ -137,6 +169,9 @@
       const btn=node('button',key?topics[key]:'精选');
       btn.type='button';
       btn.dataset.topic=key;
+      const line=node('i','');
+      line.setAttribute('aria-hidden','true');
+      btn.append(line);
       btn.addEventListener('click',()=>{
         input.value='';
         homeTopic=key;
@@ -149,7 +184,19 @@
       homeQuery=input.value;
       const query=input.value.trim();
       const terms=termsFor(query);
-      for(const btn of shortcuts.children)btn.setAttribute('aria-pressed',String(!query&&btn.dataset.topic===homeTopic));
+      // 让同一条选中线随故障类型移动。文字搜索没有隐含分类，因此清除旧标记。
+      const old=shortcuts.querySelector('[aria-pressed=true]');
+      const start=old?.querySelector('i').getBoundingClientRect();
+      for(const btn of shortcuts.children){
+        const line=btn.querySelector('i');
+        line.getAnimations().forEach(a=>a.cancel());
+        btn.setAttribute('aria-pressed',String(!query&&btn.dataset.topic===homeTopic));
+      }
+      const active=shortcuts.querySelector('[aria-pressed=true] i');
+      if(start&&active&&!reduce.matches){
+        const end=active.getBoundingClientRect();
+        if(end.width)reveal(active,{transform:'translateX('+(start.left-end.left)+'px) scaleX('+start.width/end.width+')'},320);
+      }
       const hits=query ? all.filter(row=>matches(fold(row.keywords),terms))
         : homeTopic ? all.filter(row=>row.tags.includes(homeTopic)).reverse() : featured.map(id=>guide.get(id));
       more.textContent=(query||homeTopic)&&hits.length?'查看 '+hits.length+' 篇结果 →':'全部 '+all.length+' 篇 →';
@@ -160,7 +207,8 @@
         const link=node('a','','field-example');
         link.href='#case/'+item.id;
         const [part,...issue]=scene.split(' · ');
-        const tag=node('span',makerName(item.maker)+' / '+part,'field-part');
+        const tag=node('span','','field-part');
+        tag.append(node('b',makerName(item.maker)+' / '+part,'device-slip'));
         const title=node('h3',issue.join(' · ')||item.title);
         const arrow=node('span','↗');
         arrow.setAttribute('aria-hidden','true');
@@ -268,7 +316,13 @@
     }
     const stages=caseSteps(facts,row.item.id);
     brief.replaceChildren(topline,stages,facts,more);
-    head.append(node('p',scene,'case-scene'));
+    const sceneLine=node('p',scene,'case-scene');
+    if(!handoff){
+      const [part,...issue]=scene.split(' · ');
+      sceneLine.replaceChildren(node('b',makerName(row.item.maker)+' / '+part,'device-slip'),
+        node('span',issue.join(' · ')||row.item.title));
+    }
+    head.append(sceneLine);
     brief.after(context);
     // 入门案例保留原始台架结论，另加一段读者可直接理解的推理和相应的教学演示。
     // 厂商使用的转换器与本站教学模型不同，不能将演示读数当成厂商条件的复现。
@@ -300,21 +354,31 @@
       const before=current;
       current=i;
       briefStages.set(id,i);
+      // 现场问题与排查做法共用同一条资料。保留它在屏幕上的位置，再移到新行。
+      // 连按时读取动画中的实际坐标，随后清理旧轨迹，避免证据反复消失、重现。
+      const evidence=rows[1];
+      const shared=before>=0&&groups[before].includes(1)&&groups[i].includes(1);
+      const top=shared?evidence.getBoundingClientRect().top:0;
+      evidence.getAnimations().forEach(a=>a.cancel());
       const oldHeight=facts.getBoundingClientRect().height;
       facts.getAnimations().forEach(a=>a.cancel());
       bar.style.setProperty('--fact-step',i);
       [...bar.children].forEach((button,j)=>button.setAttribute('aria-pressed',String(j===i)));
       rows.forEach((row,j)=>{
         row.hidden=!groups[i].includes(j);
-        if(!row.hidden&&before>=0){
+        if(!row.hidden&&before>=0&&!(shared&&j===1)){
           const dir=i>before?1:-1;
-          reveal(row.querySelector('dd'),{opacity:.25,transform:'translateX('+dir*14+'px)'},340,groups[i].indexOf(j)*48);
+          if(!groups[before].includes(j))reveal(row,{opacity:.18,transform:'translateY('+dir*5+'px)'},185,shared?100:0);
         }
       });
+      if(shared){
+        const dy=top-evidence.getBoundingClientRect().top;
+        if(Math.abs(dy)>1)reveal(evidence,{transform:'translateY('+dy+'px)'},240);
+      }
       if(oldHeight&&!reduce.matches&&facts.animate){
         // 先只读一次新高度，后续过渡由浏览器完成，结束后回到自适应排版。
         const next=facts.getBoundingClientRect().height;
-        facts.animate([{height:oldHeight+'px'},{height:next+'px'}],{duration:320,easing:'cubic-bezier(.2,.7,.18,1)'});
+        facts.animate([{height:oldHeight+'px'},{height:next+'px'}],{duration:245,easing:'cubic-bezier(.2,.7,.18,1)'});
       }
     }
     captions.forEach((caption,i)=>{
@@ -809,7 +873,16 @@
       const returnLink=root.querySelector('.lesson-complete a');
       if(returnLink){returnLink.href='#path';returnLink.textContent='回到原理实验 ↑';}
       root.querySelector('#complete')?.addEventListener('click',e=>{
-        done[route.split('/')[1]]=e.currentTarget.getAttribute('aria-pressed')==='true';
+        const button=e.currentTarget,id=route.split('/')[1];
+        done[id]=button.getAttribute('aria-pressed')==='true';
+        // 主程序已同步更新本次进度与提示。读回浏览器记录再描勾，避免临时状态看起来像保存成功。
+        // 撤销时主程序会清空按钮内容，未结束的旧动画随之销毁。
+        if(!done[id]){button.textContent='我学过这一节了';return;}
+        let saved=false;
+        try{saved=JSON.parse(localStorage.getItem('sensor-engineering-lab:v1'))?.done?.[id]===true;}catch{}
+        if(!saved){button.textContent='本次已标记 · 点击取消';return;}
+        button.innerHTML='<svg class="learned-mark" viewBox="0 0 24 24" aria-hidden="true">'+
+          '<circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7 12l3.5 3.5 6.5-7" pathLength="1"/></svg>已标记学过 · 点击取消';
       });
     }
     const lab=root.querySelector('.lesson-heading-line');
@@ -868,6 +941,8 @@
       window.scrollTo({top:position.y,behavior:'instant'});
     }
     if(article)arrive(article);
+    if(deviceMove)placeDevice(article);
+    deviceMove=null;
     handoff=null;
   }
   window.addEventListener('hashchange',attach);

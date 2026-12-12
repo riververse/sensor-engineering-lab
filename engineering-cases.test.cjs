@@ -28,11 +28,18 @@ for(const c of cases){
 }
 ok(index.indexOf('engineering-cases.js')>index.indexOf('content.js')&&index.indexOf('engineering-cases.js')<index.indexOf('app.js'),'data loads before renderer');
 ok(index.includes('data-nav="cases"'),'top navigation includes cases');
-for(const asset of ['style.css','bench-journal.css','case-fieldguide.js']){
+for(const asset of ['style.css','case-fieldguide.js']){
   ok(index.includes(asset+'?v=20261212.10'),'refresh current reading interface '+asset);
 }
-for(const asset of ['reader.css','encoder/plate.js','bench-scope.js','bench-reading.js']){
-  ok(index.includes(asset+'?v=20261212.12'),'refresh encoder and reading interface '+asset);
+for(const asset of ['reader.css','encoder/plate.js','bench-scope.js']){
+  ok(index.includes(asset+'?v=20261212.13'),'refresh encoder and reading interface '+asset);
+}
+ok(index.includes('bench-reading.js?v=20261213.1'),'refresh case transitions');
+for(const page of [index,read('encoder/index.html')]){
+  ok(page.includes('bench-journal.css?v=20261213.1'),'refresh case device styles');
+}
+for(const asset of ['reader.css','plate.js','lesson.js']){
+  ok(read('encoder/index.html').includes(asset+'?v=20261212.13'),'refresh encoder chapter '+asset);
 }
 ok(css.includes('.paused .hero-sweep,.paused .hero-sample{animation-play-state:paused}'),'animation pause rule preserved');
 ok(app.includes("const KEY='sensor-engineering-lab:v1'"),'local progress storage namespace preserved');

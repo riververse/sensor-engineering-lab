@@ -8,7 +8,8 @@
 .intro-actions .primary:hover,.save-trace:hover{background:var(--green-hover)}
 .resume-link{margin-top:14px;font-size:15px;line-height:1.7;display:block;color:var(--green);text-decoration:underline;text-underline-offset:5px;overflow-wrap:anywhere;padding:7px 0}
 .engine-cover figure{max-width:620px;margin:0 auto;width:100%}
-.rotary-plate{display:block;width:100%;height:auto}
+.rotary-plate{display:block;width:100%;height:auto;cursor:grab;touch-action:pan-y pinch-zoom;user-select:none}
+.rotary-plate:active{cursor:grabbing}
 .rotate-control{display:flex;align-items:center;justify-content:center;gap:16px;color:var(--muted);font:500 14px/1.4 var(--sans);width:85%;max-width:420px;margin:auto}
 .rotate-control output,.enc-demo output{font:600 17px/1.5 var(--mono);color:var(--brown);min-width:4ch;text-align:right}
 .rotate-control input,.enc-demo input{accent-color:var(--green);height:44px;min-width:0;flex:1;cursor:ew-resize;padding:0;margin:0;appearance:auto;background:none}

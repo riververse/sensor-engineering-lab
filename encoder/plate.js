@@ -59,7 +59,7 @@
   /** 渲染前先写入角度，避免从专题返回时标线跳回默认朝向。 */
   function mount(box){
     if(!box)return;
-    box.innerHTML=engraving()+'<label class="rotate-control"><span>转动码盘</span><input type="range" min="0" max="359" step="1" value="42" aria-label="转动示意码盘，机械角度"><output></output></label>';
+    box.innerHTML=engraving()+'<label class="rotate-control"><span>横拖码盘</span><input type="range" min="0" max="359" step="1" value="42" aria-label="转动示意码盘，机械角度"><output></output></label>';
     const slider=box.querySelector('input'),disc=box.querySelector('#turn-disc'),out=box.querySelector('output');
     try{slider.value=sessionStorage.getItem('sensor.disc')||42;}catch{}
     function paint(){
@@ -69,6 +69,26 @@
     }
     slider.oninput=paint;
     slider.onchange=()=>{try{sessionStorage.setItem('sensor.disc',slider.value);}catch{}};
+    // 可直接横拖盘面。以按下时的角度和盘宽为基准，跨零回绕，回拖到原点没有累计误差。
+    // 标记与刻线都在读数头和转轴下层。松手即定格，便于精确停在遮挡边界。
+    const plate=box.querySelector('.rotary-plate');
+    let drag=null;
+    plate.addEventListener('pointerdown',event=>{
+      if(drag||!event.isPrimary||event.button!==0)return;
+      drag={id:event.pointerId,x:event.clientX,angle:+slider.value,width:plate.getBoundingClientRect().width};
+      plate.setPointerCapture(event.pointerId);
+    });
+    plate.addEventListener('pointermove',event=>{
+      if(event.pointerId!==drag?.id)return;
+      const next=drag.angle+Math.round((event.clientX-drag.x)*360/drag.width);
+      const wrapped=(next%360+360)%360;
+      if(wrapped!==+slider.value){slider.value=wrapped;paint();}
+    });
+    plate.addEventListener('lostpointercapture',event=>{
+      if(event.pointerId!==drag?.id)return;
+      drag=null;
+      slider.onchange();
+    });
     paint();
   }
   window.EncoderPlate=mount;
