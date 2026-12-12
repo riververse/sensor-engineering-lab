@@ -11,7 +11,22 @@ A mobile-friendly, browser-only learning workbench for sensor measurement engine
 5. Two-point calibration with held-out validation
 6. Safe low-voltage measurement and structured diagnosis
 
-The site includes adjustable parameters, documented model boundaries, CSV export for synthetic measurements, keyboard-accessible controls, reduced-motion support, and explicitly user-controlled local learning progress. There is no backend, login, analytics or data upload. Google Fonts is optional; system fonts are the fallback.
+The site includes adjustable parameters, documented model boundaries, CSV export for synthetic measurements, keyboard-accessible controls, reduced-motion support, and explicitly user-controlled local learning progress. There is no backend, login, analytics or data upload. The current site uses device fonts.
+
+## 按问题选择学习入口
+
+- 首页「先看一例」直达 `#case/adi-mux-order-memory`，从换通道后出现的读数偏差了解厂商如何做对照，再到简化模型观察等待时间的影响。默认展示另外三篇带厂商台架记录的案例。常见现象标签可直接筛选，或输入型号与症状。「查看结果」带着当前筛选条件进入完整目录。
+- 每篇案例的「同类对照」按主要现象列出可比案例。切换对照对象可逐项比较现象、资料依据、排查思路和适用边界。来源分类沿用原文，同一现象可能对应不同原因。当前对照对象随页面会话保留。
+- `#path` 的「原理实验」按输入与采样、误差与标定、排查与验证归纳六节课。运放驱动下可以打开 `#scope/driver`，采样与建立下可以打开 `#scope/adc` 或 `#timing`。时序也能从相应的工程案例进入，旧文章和课程地址保留。
+- `case-fieldguide.js` 以原案例 ID 维护场景、现象标签、检索别名、资料性质和厂商依据。文中“厂商台架”仅指报告列有相应条件下的测试，手册推演、迁移建议和待办验收均不代表本站实物复现。
+- 首页题图 `sampling-plate.svg` 是原创测量链示意图。可从图下方的编号直接进入测量探头、运放驱动和模数转换三个相关实验，也可放大查看图示。图中的走线不代表实际硬件接线。
+- 波形演示可切换运放驱动和采样保持。拖动滑杆或使用方向键调整频率、采样时间。两条通道分别调用 `models.js` 的 `driver` 和 `adc` 模型，读数是教学模拟。试调不改写课程参数。运放显示三个信号周期，保持图横轴单位为微秒。
+- 轻点或横拖波形可对照同一位置的模拟值与理想值。波形获得焦点后，方向键每次移动 0.01，按住 Shift 每次移动 0.1，Home 和 End 定位到两端。选点后再调参数，光标固定在同一位置。按 Esc 或点「退出读数」结束对照。纵向滑动仍可翻页。
+- 从案例、实验返回时恢复搜索词、列表位置与示波器的试调状态。这些信息只保存在当前页面内存里，刷新后重置，课程进度另行保存在浏览器中。
+- `#cases` 可按八类现象、厂商、相关实验和关键词筛选，可叠加“只看厂商台架”。`#sources` 可按厂商和关键词查找原始资料。多词之间用空格分隔。返回列表会恢复筛选，刷新页面后清空。
+- 内容页的目录可以跳转到实验、说明及来源。顶部细线表示页面滚动位置，学习进度仍由读者手动标记。窄屏竖向空间充足时，调参过程中曲线会停在目录下方。
+- 页面布局与阅读配色由 `bench-journal.css` 管理。`app.js` 继续处理原路由和实验模型。`bench-scope.js` 将主程序中的示波器单独挂到两条波形路由，同时在首页提供工程插图。`bench-reading.js` 管理检索、案例导读、原理目录和跨页返回。站标链接使用同一域名下的 `../signal-learning-lab/start/` 路径。
+- 基础样式 `style.css` 去掉了阻塞首屏的外部字体导入，历史案例测试中相应的样式文件摘要已同步更新。
 
 ## Run
 

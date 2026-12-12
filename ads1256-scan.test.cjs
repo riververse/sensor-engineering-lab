@@ -21,7 +21,7 @@ for(const [name,digest] of Object.entries({
  'content.js':'b515149000b53e48a593c74df58a7a34d563b48f6c878c99a73ad615e9cdcf40',
  'models.js':'61aeeaa1ceface1d6eac26594e34e791503dec2b3d126e7514f98df20c0546e5',
  'mcu-timing.js':'75b49417d443c63eb78804e2689b29c2b3329fed617896bb89f547c91e431416',
- 'style.css':'f1564c78b9adffac3c782a2efcb422ea64ab06d1886b90b66b028a1b75cbfb4d'
+ 'style.css':'d1f571ba2ffd0d97e43f18247db3e147a9e35833de1dad0dee736590cd277312'
 }))equal(hash(name==='style.css'?read(name).split('\n/* Reading introductions:')[0]:read(name)),digest,'original lessons/models/timing/styles frozen: '+name);
 equal(c.verified,'2026-10-19','new verification date only');equal(c.status,'待学习','new case pending');equal(c.reproduction,'未本站实物复现','no bench claim');
 equal(c.blocks.length,7,'problem, choice, budgets, identity, tests and migration');

@@ -1,0 +1,617 @@
+/* 阅读与检索只作用于当前路由渲染出的节点，不改变课程参数或学习记录。 */
+(() => {
+  'use strict';
+  const {cards:guide,topics}=window.SensorGuide;
+  const queries = {
+    cases: {words:'',maker:'',lesson:'',topic:'',bench:false},
+    sources: {words:'',maker:'',lesson:''}
+  };
+  const opened = new Set();
+  // 主路由先在原始页面上还原位置。搜索结果、图版和目录追加后高度会变化，
+  // 在最终视图再次定位。只保存本页会话的读数，刷新后不保留搜索历史。
+  const positions=new Map();
+  let homeQuery='',homeTopic='';
+  // 对照选择只属于当前案例。同页往返时保留比较对象，不额外写浏览器存储。
+  const comparisons=new Map();
+  // 地址片段变更会先触发 popstate，之后 hashchange 才重绘页面。
+  // 因此在前者读取旧页面的高度与折叠状态，不依赖各脚本注册顺序。
+  const positionKey=route=>route.startsWith('scope/')?'scope':route||'home';
+  let previous=positionKey(location.hash.slice(1));
+  window.addEventListener('popstate',()=>{
+    const context=document.querySelector('.case-context');
+    positions.set(previous,{y:scrollY,contextOpen:!!context?.open});
+    previous=positionKey(location.hash.slice(1));
+  });
+  const fold = s => s.normalize('NFKC').toLowerCase();
+  const makerName = name => name==='STMicroelectronics'?'ST':name;
+  // 型号与现象之间缺少空格时也能组合查找，例如“ADC抖动”和“编码器STM32”。
+  const termsFor = s => fold(s).replace(/([a-z0-9])([\u4e00-\u9fff])/g,'$1 $2')
+    .replace(/([\u4e00-\u9fff])([a-z0-9])/g,'$1 $2').trim().split(/[\s、,]+/);
+  const matches = (text,terms) => terms.every(term=>text.includes(term));
+  let cleanup;
+  let newLookup=false;
+
+  /** 从原文取文字节点，包括型号中的尖括号等字符，避免误作标记。 */
+  function node(tag,caption,style=''){
+    const el=document.createElement(tag);
+    el.textContent=caption;
+    if(style)el.className=style;
+    return el;
+  }
+
+  /**
+   * 首页除第一篇导读外，再展示三种常见问题。输入时显示匹配的案例入口，
+   * 提交时将相同条件带到完整索引。新检索不沿用上次的厂商和实验限制。
+   */
+  function homeSearch(root) {
+    const form=node('form','','case-lookup');
+    form.setAttribute('role','search');
+    form.innerHTML=`<input type="search" aria-label="按现象或型号查案例" autocomplete="off" placeholder="输入现象或型号，如温度漂移">
+      <button type="submit">查案例</button>`;
+    const input=form.querySelector('input');
+    input.value=homeQuery;
+    const preview=root.querySelector('.case-preview');
+    const featured=['ti-tipd120','st-an4073','ti-ads131m04-time-identity'];
+    const all=Array.from(guide.values());
+    const results=node('div','','field-examples');
+    const more=node('a','','text-link');
+    more.href='#cases';
+    const heading=node('h2','按现象找案例');
+    more.setAttribute('aria-live','polite');
+    const head=node('div','','lookup-head');
+    head.append(heading,form,more);
+    // 首页只选几个常见入口；完整的八类标签、厂商、实验和证据类型在目录里组合。
+    // 点击标签覆盖输入词，输入词也会清空标签，避免带着隐藏条件误判为无结果。
+    const shortcuts=node('div','','symptom-shortcuts');
+    shortcuts.setAttribute('role','group');
+    shortcuts.setAttribute('aria-label','常见工程问题');
+    for(const key of ['','drift','jitter','mixed','position']){
+      const btn=node('button',key?topics[key]:'精选');
+      btn.type='button';
+      btn.dataset.topic=key;
+      btn.addEventListener('click',()=>{
+        input.value='';
+        homeTopic=key;
+        show();
+      });
+      shortcuts.append(btn);
+    }
+    preview.replaceChildren(head,shortcuts,results);
+    function show(){
+      homeQuery=input.value;
+      const query=input.value.trim();
+      const terms=termsFor(query);
+      for(const btn of shortcuts.children)btn.setAttribute('aria-pressed',String(!query&&btn.dataset.topic===homeTopic));
+      const hits=query ? all.filter(row=>matches(fold(row.keywords),terms))
+        : homeTopic ? all.filter(row=>row.tags.includes(homeTopic)).reverse() : featured.map(id=>guide.get(id));
+      more.textContent=(query||homeTopic)&&hits.length?'查看 '+hits.length+' 篇结果 →':'全部 '+all.length+' 篇 →';
+      results.replaceChildren();
+      if(!hits.length)results.append(node('p','未找到相符的案例。可缩短关键词，或用空格分开型号与现象。'));
+      for(const row of hits.slice(0,3)){
+        const {item,scene,source,kind}=row;
+        const link=node('a','','field-example');
+        link.href='#case/'+item.id;
+        const [part,...issue]=scene.split(' · ');
+        const tag=node('span',makerName(item.maker)+' / '+part,'field-part');
+        const title=node('h3',issue.join(' · ')||item.title);
+        const arrow=node('span','↗');
+        arrow.setAttribute('aria-hidden','true');
+        tag.append(arrow);
+        link.append(tag,title);
+        // 数字与单位作为同一组换行，避免窄屏把单位单独挤到下一行。
+        link.append(node('p',source.replace(/(\d) (?=(?:LSB|V|ms|µs|µV|kHz|MHz)\b)/g,'$1\u00a0')),node('small',kind));
+        results.append(link);
+      }
+    }
+    function setQuery(){
+      Object.assign(queries.cases,{words:input.value.trim(),maker:'',lesson:'',topic:homeTopic,bench:false});
+      newLookup=true;
+    }
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      setQuery();
+      location.hash='cases';
+    });
+    more.addEventListener('click',()=>{
+      if(!results.querySelector('a'))input.value='';
+      setQuery();
+    });
+    root.querySelector('.start-case').addEventListener('click',()=>{
+      Object.assign(queries.cases,{words:'',maker:'',lesson:'',topic:'',bench:false});
+      positions.set('case/adi-mux-order-memory',{y:0});
+      newLookup=true;
+    });
+    results.addEventListener('click',e=>{if(e.target.closest('a'))setQuery();});
+    input.addEventListener('input',()=>{homeTopic='';show();});
+    show();
+    const principles=node('a','','home-principles');
+    principles.href='#path';
+    principles.append(node('strong','原理实验'),node('span','从输入、采样到标定，动手看误差怎样产生。'),node('span','六节实验 →'));
+    preview.after(principles);
+  }
+
+  /** 目录只展示各篇最有辨识度的工况和出处。完整背景、做法和验收清单在正文中保留。 */
+  function caseRow(card,row) {
+    const {item,source,scene,kind}=row;
+    const marker=card.querySelector('.maker');
+    const [part,...issue]=scene.split(' · ');
+    marker.textContent=marker.textContent.replace('STMicroelectronics','ST');
+    marker.append(node('span',part,'case-device'),node('span',kind,'proof-kind'));
+    const body=card.querySelector(':scope > div');
+    const address=body.querySelector('h2 a');
+    address.textContent=issue.join(' · ')||item.title;
+    address.setAttribute('aria-label',scene);
+    address.title=item.title;
+    body.querySelector('.case-flags').remove();
+    const excerpt=body.querySelector('.case-overview');
+    excerpt.replaceChildren(node('p',source));
+    body.querySelector('.source-link').textContent='看排查过程 →';
+  }
+
+  /**
+   * 原文已有的速览拆成五项，明确区分厂商或社区给出的事实与本站迁移思路。
+   * 保留完整出处、核验日期、正文问题和硬件条件，不从任何纸面例子推断已实测。
+   */
+  function caseBrief(article) {
+    const row=guide.get(location.hash.split('/')[1]);
+    if(!row||!row.overview)return;
+    const {scene,source,kind,overview}=row;
+    const head=article.querySelector('.page-head');
+    const brief=article.querySelector('.case-overview');
+    const context=node('details','','case-context');
+    context.append(node('summary','原问题与资料范围'),head.querySelector('.section-label'),
+      head.querySelector('.lede'),head.querySelector('.case-flags'));
+    const proof=kind==='社区记录'?'社区观察':kind==='厂商台架'?'厂商验证':'资料依据';
+    const facts=node('dl','');
+    for(const [caption,value] of [
+      ['遇到什么',overview.problem],[proof,source],['怎么排查',overview.method],
+      ['关键经验',overview.takeaway],['适用边界',overview.boundary]
+    ]) {
+      const row=node('div','');
+      row.append(node('dt',caption),node('dd',value));
+      facts.append(row);
+    }
+    const headline=node('h2','案例速览');
+    const stamp=node('span',kind+' · 本站未实物复现','brief-proof');
+    const topline=node('div','','brief-top');
+    topline.append(headline,stamp);
+    const more=node('div','','brief-actions');
+    const reference=article.querySelector('.section');
+    const analysis=article.querySelector('.explanation');
+    const related=similarCases(article,row);
+    for(const [caption,target] of [['详细分析 ↓',analysis],['同类对照 ↓',related],['原始资料 ↓',reference]]) {
+      if(!target)continue;
+      const go=node('button',caption,'text-link');
+      go.type='button';
+      go.addEventListener('click',()=>jumpToSection(article,target));
+      more.append(go);
+    }
+    brief.replaceChildren(topline,more,facts);
+    head.append(node('p',scene,'case-scene'));
+    brief.after(context);
+    // 入门案例保留原始台架结论，另加一段读者可直接理解的推理和相应的教学演示。
+    // 厂商使用的转换器与本站教学模型不同，不能将演示读数当成厂商条件的复现。
+    if(row.item.id==='adi-mux-order-memory'){
+      const bridge=node('aside','','case-bridge');
+      bridge.append(node('strong','为什么每次都读得很稳，却依然偏了？'),
+        node('p','想象两路电压一高一低。开关刚切到低电压那一路，电路中的电压还没完全降下来。每轮都在相同的时刻读数，就可能每次都偏高一点。对照固定通道和交替扫描，才能把这一点差别找出来。'));
+      const next=node('a','用简化模型观察等待时间的影响 →','text-link');
+      next.href='#scope/adc';
+      bridge.append(next);
+      brief.after(bridge);
+    }
+  }
+
+  /**
+   * 用相同的现象标签筛选参照案例，按「依据、排查、适用边界」逐项横向阅读。
+   * 取值完全来自两篇原文，不把某个台架的验证范围套给另一篇。下拉菜单列出
+   * 所有匹配项并保留详情入口，切换时只重画比对行，键盘焦点留在原控件。
+   */
+  function similarCases(article,current) {
+    const matches=Array.from(guide.values()).filter(row=>row!==current&&row.tags.includes(current.tags[0]));
+    if(!matches.length)return;
+    // 优先比较同一主要现象且有更多共同标签的案例，例如编码器连续性与丢计数。
+    const score=row=>Number(row.tags[0]===current.tags[0])*10+row.tags.filter(tag=>current.tags.includes(tag)).length;
+    const suggested=matches.sort((a,b)=>score(b)-score(a));
+    const section=node('section','','similar-cases');
+    const label=node('label','选择对照案例');
+    const select=node('select','');
+    label.htmlFor=select.id='comparison-choice';
+    for(const row of suggested)select.add(new Option(row.scene,row.item.id));
+    const savedId=comparisons.get(current.item.id);
+    if(suggested.some(r=>r.item.id===savedId))select.value=savedId;
+    const compare=node('div','','comparison-grid');
+    const go=node('a','','comparison-link');
+    const actions=node('div','','compare-picker');
+    actions.append(label,select,go);
+    section.append(node('h2','同类对照 · '+topics[current.tags[0]]),actions,compare);
+    function render(){
+      const other=guide.get(select.value);
+      comparisons.set(current.item.id,other.item.id);
+      go.textContent='打开对照案例 →';
+      go.href='#case/'+other.item.id;
+      compare.replaceChildren();
+      // 每行独立成组。窄屏上下对照时，仍可从每段的器件名称辨认来源。
+      for(const [term,get] of [
+        ['现象',r=>r.scene.split(' · ').slice(1).join(' · ')],
+        ['依据',r=>r.source],['排查',r=>r.overview.method],['边界',r=>r.overview.boundary]
+      ]){
+        const line=node('div','','compare-pair');
+        line.append(node('h3',term));
+        for(const row of [current,other]){
+          const cell=node('div','');
+          const title=(row===current?'本篇':'对照')+' · '+row.scene.split(' · ')[0]+' / '+row.kind;
+          cell.append(node('span',title),node('p',get(row)));
+          line.append(cell);
+        }
+        compare.append(line);
+      }
+    }
+    select.addEventListener('change',render);
+    render();
+    article.querySelector('.case-related').before(section);
+    return section;
+  }
+
+  function jumpToSection(article,section){
+    const title=section.querySelector('h2');
+    title.tabIndex=-1;
+    title.focus({preventScroll:true});
+    const height=article.querySelector('.chapter-nav')?.offsetHeight||0;
+    window.scrollTo({top:section.getBoundingClientRect().top+scrollY-height-14,behavior:'instant'});
+  }
+  /**
+   * 根据页面所列条目建立本地检索。案例支持现象、台架来源、芯片、关键词和所属实验组合筛选。
+   * 检索记录只留在本次页面会话，返回索引时还原可见条目。
+   */
+  function addSearch(root, route, cases, lessons) {
+    const sourcePage=route==='sources';
+    const filter=queries[route];
+    const list=root.querySelector('.case-list');
+    const cards=Array.from(root.querySelectorAll(sourcePage?':scope > .resource':'.case-card'));
+    if(!cards.length) return;
+    const rows=cards.map((card,i)=>{
+      const item=sourcePage?null:cases[i];
+      const maker=makerName(item?.maker||card.querySelector('.maker').textContent.trim());
+      const row=item&&guide.get(item.id);
+      if(row)caseRow(card,row);
+      return {card,maker,words:fold(row?.keywords||card.textContent),lessons:item?.lessons||[],row};
+    });
+    const form=document.createElement('form');
+    form.setAttribute('role','search');
+    form.className='catalog-search';
+    form.innerHTML=`
+      <div class="query-input">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" name="words" aria-label="搜索${sourcePage?'资料':'案例'}" placeholder="${sourcePage?'搜索资料名、型号或关键词':'搜索芯片、故障或关键词'}" autocomplete="off">
+      </div>
+      <select name="maker" aria-label="筛选厂商"><option value="">全部厂商</option></select>
+      ${sourcePage?'':'<select name="lesson" aria-label="筛选相关实验"><option value="">全部实验</option></select>'}
+      <button type="reset">重置</button>`;
+    const controls=form.elements;
+    for(const name of [...new Set(rows.map(row=>row.maker))].sort()){
+      controls.maker.add(new Option(name,name));
+    }
+    if(!sourcePage){
+      for(const [id,name] of Object.entries(lessons)) controls.lesson.add(new Option(name,id));
+    }
+    for (const name of Object.keys(filter)) if(controls[name]) controls[name].value=filter[name];
+
+    const status=document.createElement('p');
+    status.className='catalog-status';
+    status.setAttribute('role','status');
+    const chips=node('div','','case-topics');
+    if(list){
+      const title=root.querySelector('.page-head');
+      title.querySelector('.lede').textContent='先选现象，再看工程师怎样排查。打开案例后，还可以对照另一篇的做法和适用条件。';
+      root.querySelector('.goal').remove();
+      chips.setAttribute('role','group');
+      chips.setAttribute('aria-label','按工程现象筛选');
+      for(const [key,name] of Object.entries({'': '全部现象',...topics,bench:'只看厂商台架'})){
+        const button=node('button',name);
+        button.type='button';
+        button.dataset.topic=key;
+        button.addEventListener('click',()=>{
+          if(key==='bench')filter.bench=!filter.bench;
+          else filter.topic=filter.topic===key?'':key;
+          update();
+        });
+        chips.append(button);
+      }
+      list.before(chips);
+    }
+    (list||cards[0]).before(form,status);
+
+    function update() {
+      const terms=termsFor(filter.words);
+      for(const chip of chips.children) {
+        const key=chip.dataset.topic;
+        chip.setAttribute('aria-pressed',String(key==='bench'?filter.bench:filter.topic===key));
+      }
+      let n=0;
+      for(const row of rows) {
+        row.card.hidden=!!((filter.maker&&row.maker!==filter.maker) ||
+            (filter.lesson&&!row.lessons.includes(filter.lesson)) ||
+            (filter.topic&&!row.row.tags.includes(filter.topic)) ||
+            (filter.bench&&row.row.kind!=='厂商台架') ||
+            !matches(row.words,terms));
+        if(!row.card.hidden) n++;
+      }
+      const scope=[topics[filter.topic],filter.bench?'厂商台架':''].filter(Boolean).join(' · ');
+      status.textContent=(scope?scope+'　':'')+(n?`显示 ${n} / ${rows.length} ${sourcePage?'条参考资料':'篇工程案例'}`:'没有匹配的结果。试试缩短关键词或重置筛选。');
+    }
+    function change() {
+      const pinned=form.getBoundingClientRect().top<=1;
+      for(const name of Object.keys(filter)) if(controls[name]) filter[name]=controls[name].value;
+      update();
+      // 在长列表下方修改筛选时回到第一条匹配项，防止原滚动位置落到页尾。
+      if(pinned){
+        const top=status.getBoundingClientRect().top+scrollY-form.offsetHeight;
+        window.scrollTo({top,behavior:'instant'});
+      }
+    }
+    form.addEventListener('input',change);
+    form.addEventListener('reset',event=>{
+      event.preventDefault();
+      if(list)Object.assign(filter,{topic:'',bench:false});
+      for(const name of Object.keys(filter)) if(controls[name]) controls[name].value='';
+      change();
+      if(!matchMedia('(pointer: coarse)').matches)controls.words.focus({preventScroll:true});
+    });
+    form.addEventListener('submit',e=>{e.preventDefault();controls.words.blur();});
+    update();
+    // 主路由会复原旧列表位置。由首页重开一次检索时，避免把新结果滚出屏幕。
+    if(list&&newLookup){
+      newLookup=false;
+      const top=filter.words||filter.topic ? chips.getBoundingClientRect().top+scrollY-8 : 0;
+      window.scrollTo({top,behavior:'instant'});
+    }
+  }
+
+  /**
+   * 章节跳转沿用现有标题，保留 #case、#lesson 等深链接。
+   * 下拉选项与页面块一一对应，离开路由后销毁监听，避免旧目录影响新章节。
+   */
+  function addChapters(root) {
+    const head=root.querySelector('.page-head');
+    const sections=Array.from(root.querySelectorAll('.lab:not(.timing-lab), .case-overview, .explanation, .timing-route, .case-related, .similar-cases, .lesson-complete, .section'));
+    if(!head||!sections.length)return;
+    const nav=document.createElement('nav');
+    nav.className='chapter-nav';
+    nav.setAttribute('aria-label','页内目录');
+    nav.innerHTML=`
+      <label>
+        <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M2 4h2m3 0h11M2 10h2m3 0h11M2 16h2m3 0h11"/></svg>
+        目录
+        <select aria-label="跳至章节"></select>
+      </label>
+      <button type="button">回到顶部 ↑</button>
+      <div class="read-track" aria-hidden="true"></div>`;
+    const select=nav.querySelector('select');
+    const bar=nav.querySelector('.read-track');
+    const placeholder=new Option('跳至章节','');
+    placeholder.disabled=true;
+    select.add(placeholder);
+    sections.forEach((section,i)=>{
+      const label=section.querySelector('h2')?.textContent || (section.matches('.lab')?'交互实验':'完成与复习');
+      select.add(new Option(`${String(i+1).padStart(2,'0')}　${label}`,String(i)));
+    });
+    head.after(nav);
+    // 使用浏览器原生滚动和焦点。长跳转直接定位，避免经过中间各节时打断选择。
+    function jump(el) {
+      const target=el.querySelector('h1,h2')||el;
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      window.scrollTo({top:el===head?0:el.getBoundingClientRect().top+scrollY-nav.offsetHeight-14,behavior:'instant'});
+    }
+    select.addEventListener('change',()=>jump(sections[Number(select.value)]));
+    nav.querySelector('button').addEventListener('click',()=>jump(head));
+    let frame=0;
+    function paint(){
+      frame=0;
+      let current=-1;
+      const point=nav.offsetHeight+30;
+      sections.forEach((section,i)=>{if(section.getBoundingClientRect().top<=point) current=i;});
+      if(document.activeElement!==select) select.selectedIndex=current+1;
+      const end=root.getBoundingClientRect().bottom+scrollY-innerHeight;
+      bar.style.transform=`scaleX(${Math.min(1,scrollY/Math.max(1,end))})`;
+    }
+    const sync=()=>{if(!frame) frame=requestAnimationFrame(paint);};
+    select.addEventListener('blur',sync);
+    window.addEventListener('scroll',sync,{passive:true});
+    window.addEventListener('resize',sync);
+    sync();
+    cleanup=()=>{
+      window.removeEventListener('scroll',sync);
+      window.removeEventListener('resize',sync);
+      cancelAnimationFrame(frame);
+    };
+  }
+
+  /* 单独包裹绘图区，窄屏下它可以跟随滚动，不影响数值更新和图例。
+     只折叠第 4 篇起的扩展阅读，避免为标记课程而滚过几十篇案例。 */
+  function enhanceLesson(root,route) {
+    const plot=root.querySelector('.plot-area');
+    const screen=document.createElement('div');
+    screen.className='plot-screen';
+    screen.append(plot.querySelector('.plot-heading'),plot.querySelector('#plot'),plot.querySelector('#legend'));
+    plot.prepend(screen);
+    const lab=root.querySelector('.lab');
+    function syncPresets(){
+      lab.querySelectorAll('[data-preset]').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button.classList.contains('is-active')));
+      });
+    }
+    lab.addEventListener('click',syncPresets);
+    lab.addEventListener('input',syncPresets);
+    syncPresets();
+    const id=route.split('/')[1];
+    if(extras[id])root.querySelector('.goal').after(topicExtras(id));
+    const list=root.querySelector('.case-related .road-tags');
+    if(!list||list.children.length<=3)return;
+    const related=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent=`其他 ${list.children.length - 3} 篇相关案例`;
+    const extra=list.cloneNode(false);
+    extra.append(...Array.from(list.children).slice(3));
+    related.append(summary,extra);
+    list.after(related);
+    related.open=opened.has(route);
+    related.addEventListener('toggle',()=>related.open?opened.add(route):opened.delete(route));
+  }
+
+  // 学习状态由原课程按钮维护，原理目录只读取手动标记。禁用本地存储时仍在本页同步。
+  let done={};
+  try{done={...JSON.parse(localStorage.getItem('sensor-engineering-lab:v1')||'{}')?.done};}catch{}
+  const chapters=[
+    ['输入与采样','先看信号从探头进入采集电路后，哪些环节会改变读数。',['driver','adc']],
+    ['误差与标定','区分参考电压变化、随机波动和固定偏差，判断怎样校准。',['reference','error','calibration']],
+    ['排查与验证','当多个原因都能解释同一条波形时，用对照实验逐个排除。',['debug']]
+  ];
+  const extras={
+    driver:[['#scope/driver','波形 · 运放的频率响应']],
+    adc:[['#scope/adc','波形 · 采样与保持'],['#timing','进阶 · MCU 三路采样时序']]
+  };
+  function topicExtras(id){
+    const extra=node('nav','','topic-extras');
+    extra.setAttribute('aria-label',id==='driver'?'运放驱动的补充演示':'模数转换的补充演示');
+    for(const [url,text] of extras[id]){
+      const link=node('a',text+' →');
+      link.href=url;
+      extra.append(link);
+    }
+    return extra;
+  }
+  /** 将每个补充示例归入对应实验。课程顺序与“下一站”一致，沿用原本的六个深链接。 */
+  function principles(root,lessons) {
+    const roadmap=root.querySelector('.roadmap');
+    const old=roadmap.lastElementChild;
+    root.querySelector('.page-head .lede').textContent='六个实验沿着测量链展开。按顺序学习，或从案例里遇到的环节开始。';
+    const progress=node('div','','lesson-progress');
+    const ids=Object.keys(lessons);
+    const count=ids.filter(k=>done[k]===true).length;
+    const meter=node('progress','');
+    meter.max=ids.length;
+    meter.value=count;
+    meter.setAttribute('aria-label','原理实验进度');
+    progress.append(node('span','已学 '+count+' / '+ids.length),meter);
+    // 所有课程都可单独进入。仅依据用户亲自勾选的进度推荐下一节。
+    const nextId=ids.find(id=>done[id]!==true);
+    const next=node('a',nextId?(count?'继续学习 · ':'从这里开始 · ')+lessons[nextId]+' →':'从工程案例复习 →');
+    next.href=nextId?'#lesson/'+nextId:'#cases';
+    progress.append(next);
+    root.querySelector('.page-head').append(progress);
+    roadmap.replaceChildren();
+    let n=0;
+    for(const [label,description,ids] of chapters){
+      const section=node('section','','principle-section');
+      const lead=node('div','');
+      lead.append(node('h2',label),node('p',description));
+      const rows=node('div','','principle-list');
+      for(const id of ids) {
+        const row=node('div','','principle-row');
+        const a=node('a','','principle-main');
+        a.href='#lesson/'+id;
+        const copy=node('div','');
+        copy.append(node('h3',window.SensorContent[id].title),node('span',lessons[id]));
+        a.append(node('i',String(++n).padStart(2,'0')),copy,node('span',done[id]===true?'已学 ✓':'→'));
+        row.append(a);
+        if(extras[id])row.append(topicExtras(id));
+        rows.append(row);
+      }
+      section.append(lead,rows);
+      roadmap.append(section);
+    }
+    const future=node('details','','path-future');
+    future.append(node('summary','后续方向与自学建议'),old.querySelector('p'),root.querySelector('.privacy-note'));
+    roadmap.after(future);
+  }
+
+  /* 目录与正文使用同一套中文标题。保留案例的器件型号、时序单位和核验日期。 */
+  function clarifyHeadings(root,route) {
+    const headings={
+      path:'原理实验',cases:'工程案例',sources:'参考资料与模型边界',timing:'MCU 三路采样时序'
+    };
+    if(headings[route]) {
+      root.querySelector('h1').textContent=headings[route];
+      document.title=headings[route]+' · 传感器工程实验室';
+    }
+    const lesson=route.startsWith('lesson/');
+    const more=lesson||route==='timing'||route.startsWith('scope/');
+    if(more) {
+      for(const link of document.querySelectorAll('[data-nav]')){
+        const active=link.dataset.nav==='path';
+        link.classList.toggle('active',active);
+        if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
+      }
+    }
+    const back=root.querySelector('.breadcrumb a[href="#home"]');
+    if(back){
+      back.textContent=more?'← 原理实验':'← 首页';
+      if(more)back.href='#path';
+    }
+    if(lesson){
+      const returnLink=root.querySelector('.lesson-complete a');
+      if(returnLink){returnLink.href='#path';returnLink.textContent='回到原理实验 ↑';}
+      root.querySelector('#complete')?.addEventListener('click',e=>{
+        done[route.split('/')[1]]=e.currentTarget.getAttribute('aria-pressed')==='true';
+      });
+    }
+    const lab=root.querySelector('.lesson-heading-line');
+    if(lab){
+      const number=lab.querySelector('.section-label').textContent.slice(0,2);
+      root.querySelector('.lab-title').textContent='实验 '+number+' · 预设条件';
+      root.querySelector('.controls-heading span')?.remove();
+      lab.querySelector('.lesson-meta')?.remove();
+    }
+    for(const label of root.querySelectorAll('.section-label')){
+      if(label.closest('.engineering-case .page-head'))continue;
+      const n=label.textContent.match(/^(\d+)\s*\//);
+      if(label.closest('.explanation')&&n)label.textContent='第 '+Number(n[1])+' 节';
+      else if(label.closest('.timing-route'))label.textContent='STM32F407';
+      else if(label.textContent.includes('2026-10-17'))label.textContent='资料核验于 2026-10-17';
+      else if(!/[\u4e00-\u9fff]/.test(label.textContent))label.remove();
+      else if(label.closest('#timing-lab'))label.textContent='教学推演';
+    }
+    const related=root.querySelector('.case-related h2');
+    if(related)related.textContent=lab?'相关工程案例':'相关实验';
+    for(const source of root.querySelectorAll('.timing-article .maker')) source.textContent='原始资料';
+  }
+
+  /* 由 defer 保证主程序先注册 hashchange 处理器。这里始终读取已生成的页面，
+     即使遇到无效深链接，增强界面也与主程序回退后的内容一致。 */
+  function attach() {
+    cleanup?.(); cleanup=null;
+    const root=document.querySelector('#main');
+    const route=location.hash.slice(1);
+    const position=positions.get(positionKey(route));
+    const freshLookup=route==='cases'&&newLookup;
+    clarifyHeadings(root,route);
+    if(root.querySelector('.atlas-plate'))homeSearch(root);
+    const article=root.querySelector('.engineering-case');
+    if(article)caseBrief(article);
+    const lessons={driver:'输入与运放驱动',adc:'ADC 采样与建立',reference:'参考电压与读数',error:'误差与重复性',calibration:'零点与增益标定',debug:'从波形找到问题'};
+    if(route==='path')principles(root,lessons);
+    if(root.querySelector('.case-list')) {
+      addSearch(root,'cases',window.SensorCases,lessons);
+      // 随收录案例更新厂商范围，不在旧索引说明中遗漏新厂商。
+      const makers=[...new Set(window.SensorCases.map(c=>makerName(c.maker)))];
+      const note=root.querySelector('.privacy-note');
+      note.textContent=note.textContent.replace(/^本批覆盖 .*? 的 /,`本批覆盖 ${makers.join('、')} 的 `);
+    }
+    if(route==='sources'){
+      addSearch(root,route,[],lessons);
+      const note=root.querySelector('.privacy-note');
+      note.lastChild.textContent=note.lastChild.textContent.replace('外部字体加载可能连接 Google Fonts，无法访问时自动使用系统字体。','页面使用设备自带字体。');
+    }
+    if(root.querySelector('.lesson-heading-line')) enhanceLesson(root,route);
+    if(root.querySelector('.lesson-heading-line,.engineering-case,.timing-article')) addChapters(root);
+    if(position&&!freshLookup) {
+      const context=root.querySelector('.case-context');
+      if(context&&position.contextOpen)context.open=true;
+      window.scrollTo({top:position.y,behavior:'instant'});
+    }
+  }
+  window.addEventListener('hashchange',attach);
+  attach();
+})();

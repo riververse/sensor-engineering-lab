@@ -10,5 +10,11 @@ for(const period of [50,100,200])for(const sample of [3,15,28,56,84,112,144,480]
 for(const bad of [NaN,Infinity,-Infinity,'bad',null,{},-900,99999]){const m=T.calculate({period:bad,a:bad,b:bad,c:bad,sample:bad});ok(Number.isFinite(m.last),'invalid input safe');}
 const html=T.render();ok(html.length>15000,'substantive article');ok(!/undefined|NaN/.test(html),'finite article');ok((html.match(/<h1\b/g)||[]).length===1,'single main heading');ok(html.includes('待学习')&&html.includes('未本站实物复现'),'evidence boundaries');ok(html.includes('TIM4_TRGO 不在'),'unsupported route warning');ok(html.includes('S0 / CH0')&&html.includes('S2 / CH1')&&html.includes('S1 / CH2'),'distinct DMA streams');ok(html.includes('MULTI = 00000')&&html.includes('SMS = 100')&&html.includes('SMS = 110'),'independent ADC and sync strategies');ok(html.includes('TMS320F28003x')&&html.includes('6.4 ms')&&html.includes('TIDUAD9'),'other methods included');ok(!read('mcu-timing.js').includes('localStorage'),'new module never changes progress');
 for(const [name,url] of Object.values(T.sources)){ok(new URL(url).protocol==='https:','HTTPS source '+name);ok(html.includes(url),'source rendered '+name);}
-ok(read('index.html').indexOf('mcu-timing.js')<read('index.html').indexOf('app.js'),'module before renderer');ok(read('index.html').includes('data-nav="timing"'),'discoverable nav');
+const index=read('index.html'), reading=read('bench-reading.js');
+ok(index.indexOf('mcu-timing.js')<index.indexOf('app.js'),'module before renderer');
+// 时序归入「采样与建立」专题，检查新层级与原有案例入口，避免工具再占据首页主导航。
+ok(!index.includes('data-nav="timing"')&&index.includes('href="#path" data-nav="path"'),'原理实验为一级入口');
+ok(/adc:\[\['#scope\/adc',.*?\['#timing',/.test(reading)&&reading.includes('row.append(topicExtras(id))'),'采样实验目录同时提供波形和时序');
+ok(reading.includes("querySelector('.goal').after(topicExtras(id))"),'课程中可以进入对应专题');
+ok(read('app.js').includes('c.timingRelated?\'<a href="#timing"'),'时序相关案例仍可进入专题');
 console.log(`${checks} MCU timing numerical, evidence and content checks passed.`);
