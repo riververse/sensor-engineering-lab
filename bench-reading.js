@@ -13,6 +13,50 @@
   let homeQuery='',homeTopic='';
   // 对照选择只属于当前案例。同页往返时保留比较对象，不额外写浏览器存储。
   const comparisons=new Map();
+  const briefStages=new Map();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  // 只在同页切换时交接图版镜片。直接访问、刷新、复制链接仍使用普通标题。
+  let handoff;
+  function reveal(el,from,ms,delay=0){
+    if(!el?.animate||reduce.matches)return;
+    el.getAnimations().forEach(a=>a.cancel());
+    return el.animate([from,{opacity:1,transform:'none'}],{duration:ms,delay,easing:'cubic-bezier(.23,.78,.22,1)',fill:'backwards'});
+  }
+
+  /** 记录按钮触发瞬间的实际镜片，动画进行中点击也从当前取景位置出发。 */
+  function rememberLens(anchor){
+    const lens=document.querySelector('.inspection-lens');
+    const box=lens?.querySelector('circle')?.getBoundingClientRect();
+    if(!box||!box.width||box.bottom<0||box.top>innerHeight)return;
+    const copy=lens.cloneNode(true);
+    copy.removeAttribute('transform');
+    copy.querySelector('.lens-rim')?.remove();
+    // 外框本身会裁剪，去掉对旧页面 clipPath 的依赖。
+    copy.querySelector('[clip-path]')?.removeAttribute('clip-path');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','-75 -75 150 150');
+    svg.setAttribute('aria-hidden','true');
+    svg.append(copy);
+    handoff={box,svg,id:anchor.hash};
+  }
+
+  function arrive(article){
+    const scene=article.querySelector('.case-scene');
+    if(!scene||!handoff||handoff.id!==location.hash)return;
+    const {svg,box}=handoff;
+    const thumb=node('span','','case-lens');
+    thumb.append(svg);
+    // 保持文字占位，等镜片越过说明区再露出这一行，避免镜片从文字中穿过。
+    const caption=node('span',scene.textContent);
+    scene.replaceChildren(thumb,caption);
+    const to=thumb.getBoundingClientRect();
+    const x=box.x+box.width/2-to.x-to.width/2;
+    const y=box.y+box.height/2-to.y-to.height/2;
+    reveal(thumb,{transform:'translate('+x+'px,'+y+'px) scale('+box.width/to.width+')'},560);
+    reveal(caption,{transform:'translateX(10px)',opacity:0},280,275);
+    reveal(article.querySelector('h1'),{transform:'translateY(12px)',opacity:.22},375);
+    reveal(article.querySelector('.case-overview'),{transform:'translateY(14px)',opacity:.4},445,85);
+  }
   // 地址片段变更会先触发 popstate，之后 hashchange 才重绘页面。
   // 因此在前者读取旧页面的高度与折叠状态，不依赖各脚本注册顺序。
   const positionKey=route=>route.startsWith('scope/')?'scope':route||'home';
@@ -116,9 +160,11 @@
       if(!results.querySelector('a'))input.value='';
       setQuery();
     });
-    root.querySelector('.start-case').addEventListener('click',()=>{
+    root.querySelector('.start-case').addEventListener('click',e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button||e.defaultPrevented)return;
       Object.assign(queries.cases,{words:'',maker:'',lesson:'',topic:'',bench:false});
-      positions.set('case/adi-mux-order-memory',{y:0});
+      positions.set(e.currentTarget.hash.slice(1),{y:0});
+      rememberLens(e.currentTarget);
       newLookup=true;
     });
     results.addEventListener('click',e=>{if(e.target.closest('a'))setQuery();});
@@ -186,7 +232,8 @@
       go.addEventListener('click',()=>jumpToSection(article,target));
       more.append(go);
     }
-    brief.replaceChildren(topline,more,facts);
+    const stages=caseSteps(facts,row.item.id);
+    brief.replaceChildren(topline,stages,facts,more);
     head.append(node('p',scene,'case-scene'));
     brief.after(context);
     // 入门案例保留原始台架结论，另加一段读者可直接理解的推理和相应的教学演示。
@@ -200,6 +247,57 @@
       bridge.append(muxComparison(),next);
       brief.after(bridge);
     }
+  }
+
+  /**
+   * 所有案例共用同一份五项速览，切换时只显示相应行，完整内容仍可一键展开。
+   * 每个案例单独保留阅读位置。轨迹跟随当前目标，切换不会替换焦点按钮。
+   */
+  function caseSteps(facts,id){
+    const bar=node('div','','case-steps');
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','切换案例速览内容');
+    const rows=[...facts.children], captions=['现场问题','排查做法','经验边界','全部'];
+    const groups=[[0,1],[1,2],[3,4],[0,1,2,3,4]];
+    const saved=briefStages.get(id)??0;
+    let current=-1;
+    function select(i){
+      if(i===current)return;
+      const before=current;
+      current=i;
+      briefStages.set(id,i);
+      const oldHeight=facts.getBoundingClientRect().height;
+      facts.getAnimations().forEach(a=>a.cancel());
+      bar.style.setProperty('--fact-step',i);
+      [...bar.children].forEach((button,j)=>button.setAttribute('aria-pressed',String(j===i)));
+      rows.forEach((row,j)=>{
+        row.hidden=!groups[i].includes(j);
+        if(!row.hidden&&before>=0){
+          const dir=i>before?1:-1;
+          reveal(row.querySelector('dd'),{opacity:.25,transform:'translateX('+dir*14+'px)'},340,groups[i].indexOf(j)*48);
+        }
+      });
+      if(oldHeight&&!reduce.matches&&facts.animate){
+        // 先只读一次新高度，后续过渡由浏览器完成，结束后回到自适应排版。
+        const next=facts.getBoundingClientRect().height;
+        facts.animate([{height:oldHeight+'px'},{height:next+'px'}],{duration:320,easing:'cubic-bezier(.2,.7,.18,1)'});
+      }
+    }
+    captions.forEach((caption,i)=>{
+      const b=node('button',caption);
+      b.type='button';
+      b.dataset.caseStep=i;
+      b.onclick=()=>select(i);
+      b.onkeydown=e=>{
+        if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+        e.preventDefault();
+        const next=(i+(e.key==='ArrowLeft'?3:1))%4;
+        bar.children[next].focus({preventScroll:true});select(next);
+      };
+      bar.append(b);
+    });
+    select(saved);
+    return bar;
   }
 
   /**
@@ -281,22 +379,28 @@
       comparisons.set(current.item.id,other.item.id);
       go.textContent='打开对照案例 →';
       go.href='#case/'+other.item.id;
-      compare.replaceChildren();
+      const first=!compare.children.length;
       // 每行独立成组。窄屏上下对照时，仍可从每段的器件名称辨认来源。
-      for(const [term,get] of [
+      const fields=[
         ['现象',r=>r.scene.split(' · ').slice(1).join(' · ')],
         ['依据',r=>r.source],['排查',r=>r.overview.method],['边界',r=>r.overview.boundary]
-      ]){
-        const line=node('div','','compare-pair');
-        line.append(node('h3',term));
-        for(const row of [current,other]){
+      ];
+      fields.forEach(([term,get],i)=>{
+        const line=compare.children[i]||node('div','','compare-pair');
+        if(first)line.append(node('h3',term));
+        // 左侧参照列保持原位。更换案例只替换右侧数据，标签、依据和边界依次交接。
+        for(const row of first?[current,other]:[other]){
           const cell=node('div','');
           const title=(row===current?'本篇':'对照')+' · '+row.scene.split(' · ')[0]+' / '+row.kind;
           cell.append(node('span',title),node('p',get(row)));
-          line.append(cell);
+          if(first)line.append(cell);
+          else{
+            line.lastElementChild.replaceWith(cell);
+            reveal(cell,{opacity:.2,transform:'translateX(14px)'},360,i*55);
+          }
         }
-        compare.append(line);
-      }
+        if(first)compare.append(line);
+      });
     }
     select.addEventListener('change',render);
     render();
@@ -662,6 +766,8 @@
       if(context&&position.contextOpen)context.open=true;
       window.scrollTo({top:position.y,behavior:'instant'});
     }
+    if(article)arrive(article);
+    handoff=null;
   }
   window.addEventListener('hashchange',attach);
   attach();

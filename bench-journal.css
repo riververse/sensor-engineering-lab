@@ -52,6 +52,19 @@ h1,h2,h3,.section-head h2,.reading h2 {font-family:var(--serif);letter-spacing:0
 .plate-copy {padding:12px 0 15px}
 .plate-copy h1 {font:700 clamp(43px,5.65vw,80px)/1.22 var(--serif);letter-spacing:.015em;margin:0 0 16px}
 .plate-copy>p {font:400 17px/1.9 var(--sans);max-width:25em;color:var(--muted);margin-bottom:22px;text-wrap:pretty}
+.inspection-question,.inspection-hint {display:block}
+.inspection-question {font-size:1.12em;line-height:1.6;font-weight:600;color:var(--ink);margin-bottom:4px}
+.inspection-actions {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.inspection-lesson {display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-size:15px;font-weight:540}
+.inspection-lesson:hover {text-decoration:underline;text-underline-offset:4px}
+.plate-view {position:relative}
+.inspection {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lens-rim {transform-box:fill-box;transform-origin:center}
+.plate-point {position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;width:max(44px,6%);aspect-ratio:1;border:2px solid transparent;background:transparent}
+.plate-point:not([aria-pressed=true]) {border-color:#faf8f1;box-shadow:inset 0 0 0 2px var(--brown),0 0 0 1px var(--brown)}
+.plate-point:not([aria-pressed=true]):hover {background:#f8a02549}
+.plate-point[aria-pressed=true] {cursor:zoom-in}
+.plate-point:focus-visible {outline:3px solid #078572;outline-offset:4px}
 .start-case {display:inline-flex;align-items:center;gap:16px;min-height:48px;padding:9px 17px;border-radius:4px;background:var(--green);color:white;font-size:16px;font-weight:550}
 .start-case:hover {background:var(--green-hover)}
 .plate-heading button,.plate-guide a {display:inline-flex;align-items:center;min-height:44px;color:var(--green);font:550 14px/1.5 var(--sans);padding:0}
@@ -62,8 +75,9 @@ h1,h2,h3,.section-head h2,.reading h2 {font-family:var(--serif);letter-spacing:0
 .plate-enlarge svg {position:absolute;right:1%;bottom:4%;transition:transform .2s}
 .plate-enlarge:hover svg {transform:scale(1.15);color:var(--green)}
 .atlas-plate figcaption {display:flex;gap:clamp(15px,3vw,42px);justify-content:center;margin-top:-5px}
-.atlas-plate figcaption a {display:inline-flex;align-items:center;min-height:44px;font-weight:500;color:var(--green);font-size:14px}
-.atlas-plate figcaption a:hover {text-decoration:underline;text-underline-offset:4px}
+.atlas-plate figcaption button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-weight:500;color:var(--green);font-size:14px;padding:0 6px;background:transparent;border:0;border-bottom:2px solid transparent}
+.atlas-plate figcaption button[aria-pressed=true] {border-color:var(--green);font-weight:680}
+.atlas-plate figcaption button:hover {color:var(--brown)}
 .atlas-plate i {font:italic 16px Georgia,serif;color:var(--brown);margin-right:7px}
 .atlas-plate dialog {width:min(1000px,95vw);max-width:100%;max-height:94dvh;overscroll-behavior:contain;padding:0 clamp(15px,3vw,36px) 20px;background:var(--bg);color:var(--ink);border:1px solid var(--ink)}
 .atlas-plate dialog::backdrop {background:#132c28a6}
@@ -338,14 +352,25 @@ input[type=range]:active::-webkit-slider-thumb {box-shadow:0 0 0 5px color-mix(i
 .case-card .case-overview.compact {margin:4px 0}
 .case-card .case-overview.compact p {margin:0;font-size:16px}
 .case-card .source-link {margin:0}
-.engineering-case .case-scene {margin:0;color:var(--muted);font-size:16px;text-wrap:pretty}
+.engineering-case .case-scene {margin:0;color:var(--muted);font-size:16px;text-wrap:pretty;display:flex;align-items:center;gap:13px}
+.case-lens {display:block;flex:none;width:54px;height:54px;border-radius:50%;overflow:hidden;background:var(--bg);border:1px solid var(--brown);pointer-events:none;position:relative;z-index:3}
+.case-lens svg {width:100%;height:100%;display:block}
+.case-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;isolation:isolate;border-bottom:1px solid var(--line)}
+.case-steps:before {content:'';position:absolute;inset:0 auto 0 0;width:25%;z-index:-1;background:#e6eee6;border-bottom:2px solid var(--green);transform:translateX(calc(var(--fact-step) * 100%))}
+.case-steps button {color:var(--muted);font:520 15px/1.5 var(--sans);min-height:46px;background:transparent;border:0;padding-inline:2px}
+.case-steps button[aria-pressed=true] {color:var(--green);font-weight:700}
+.case-steps button:hover {color:var(--brown)}
+@media(prefers-reduced-motion:no-preference) {
+  .case-steps:before {transition:transform .38s cubic-bezier(.22,.78,.22,1)}
+  .plate-point {transition:background .22s}
+}
 .engineering-case .breadcrumb {margin:0}
 .engineering-case .page-head {padding-block:19px}
 .engineering-case .chapter-nav {margin-bottom:14px}
 .engineering-case .case-overview {max-width:988px;padding:0;border:0;background:none;margin:0 0 8px}
 .brief-top {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0 13px;border-bottom:1px solid var(--line)}
 .brief-top h2 {font-size:23px;margin:0}
-.engineering-case .case-overview dl {gap:0}
+.engineering-case .case-overview dl {gap:0;align-content:start;overflow:clip}
 .engineering-case .case-overview dl>div {grid-template-columns:80px minmax(0,1fr);gap:15px;padding:12px 0;border-bottom:1px solid var(--line)}
 .engineering-case .case-overview dt {padding-top:2px}
 .engineering-case .case-overview dl>div:last-child dd {color:var(--muted)}
@@ -356,7 +381,7 @@ input[type=range]:active::-webkit-slider-thumb {box-shadow:0 0 0 5px color-mix(i
 .compare-picker {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:15px}
 .compare-picker select {padding:0 32px 0 12px;min-width:0;width:0;flex:1;border:1px solid #98a99f;border-radius:4px;text-overflow:ellipsis;font-size:16px}
 .comparison-link {display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-weight:600}
-.compare-pair {display:grid;grid-template-columns:68px repeat(2,minmax(0,1fr));gap:24px;border-top:1px solid var(--line);padding:16px 0}
+.compare-pair {display:grid;grid-template-columns:68px repeat(2,minmax(0,1fr));gap:24px;border-top:1px solid var(--line);padding:16px 0;overflow:clip}
 .compare-pair h3 {font:650 15px/1.6 var(--sans);color:var(--ink);margin:0}
 .compare-pair span {display:block;font-size:14px;line-height:1.65;color:var(--brown)}
 .compare-pair div:first-of-type span {color:var(--green)}
@@ -427,10 +452,15 @@ select {min-height:43px;background:white;border-color:#98bab4;font-size:15px}
   .plate-copy {text-align:center;padding:0}
   .plate-copy h1 {font-size:clamp(41px,12vw,57px);margin:0 0 7px}
   .plate-copy>p {font-size:15px;line-height:1.85;margin:8px auto 15px;text-wrap:balance}
-  .start-case {font-size:15px;min-height:45px;gap:12px}
+  .inspection-actions {justify-content:center;gap:9px}
+  .inspection-lesson {font-size:13px}
+  .start-case {font-size:14px;min-height:45px;gap:7px;padding-inline:12px}
   .atlas-plate figure {width:min(100%,490px);margin:14px auto 0}
   .atlas-plate figcaption {gap:15px;margin-top:0}
-  .atlas-plate figcaption a {font-size:13px}
+  .atlas-plate figcaption button {font-size:13px;padding-inline:0}
+  .plate-point {width:44px}
+  .plate-point:not([aria-pressed=true]) {box-shadow:none;border:0}
+  .plate-point:not([aria-pressed=true]):before {content:"";position:absolute;inset:9px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--brown),0 0 0 1px #fff}
   .atlas-plate i {font-size:15px;margin-right:5px}
   .plate-enlarge svg {width:17px;height:17px}
   .plate-guide {grid-template-columns:1fr}
@@ -496,6 +526,8 @@ select {min-height:43px;background:white;border-color:#98bab4;font-size:15px}
   .engineering-case .page-head {padding-block:8px 14px}
   .engineering-case .page-head h1 {margin:5px 0 7px}
   .engineering-case .case-scene {font-size:14px}
+  .case-steps button {font-size:14px}
+  .case-lens {width:43px;height:43px}
   .engineering-case .case-overview {padding:0}
   .engineering-case .case-overview dl>div {display:block;padding:10px 0}
   .engineering-case .case-overview dt {padding-top:0}
@@ -576,6 +608,8 @@ select {min-height:43px;background:white;border-color:#98bab4;font-size:15px}
   .tuning output {font-size:13px}
 }
 @media print {
+  .case-steps,.plate-point,.inspection {display:none}
+  .engineering-case .case-overview dl>div[hidden] {display:grid!important}
   .site-header,.site-footer,.chapter-nav,.catalog-search,.hero-actions,.motion-button,.scan-cursor,.brief-actions,.compare-picker,.symptom-shortcuts {display:none}
   .hero {display:block}
   .plot-screen,#timing-plot {position:static}

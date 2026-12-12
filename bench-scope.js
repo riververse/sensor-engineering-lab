@@ -245,6 +245,97 @@ function bindScope(instrument,initialChannel) {
   control.addEventListener('input',()=>{demoState[demoState.channel]=Number(control.value);refresh();});
 }
 
+// 本页的三个测点直接取自 sampling-plate.svg 的图号引线端点。
+// 保留读者上次选中的位置，浏览器返回时不重新播放开场，也不改变课程进度。
+const checks=[
+  {x:186,y:240,id:'ti-tipd120',problem:'同一支探头，换条引线就不准了？',hint:'对调激励电流，分清引线和电路的影响。'},
+  {x:420.65,y:126.63,id:'adi-mux-order-memory',problem:'单路很稳，换通道后读数却偏了？',hint:'比较固定和轮询采样，找出上一路的影响。'},
+  {x:556.82,y:173.18,id:'st-an4073',problem:'输入电压没变，转换结果还在抖？',hint:'比较不同配置，看看读数分散了多少。'}
+];
+let inspected=1, firstPlate=true;
+
+/**
+ * 让图版、案例入口和原理实验共享一个测点。只改变镜片里原插图的取景位置，
+ * 底图与引线始终不动。重新选择时从当前镜片的中心、倍率继续，旧帧不再写入。
+ * 每个位置是不同的工程案例，连线仅表示在板上移动视线，不模拟实际电流。
+ */
+function inspectBoard(plate,entries){
+  const lens=plate.querySelector('.inspection-lens');
+  const detail=lens.querySelector('image');
+  const ring=lens.querySelector('.lens-rim');
+  const question=plate.querySelector('.inspection-question');
+  const hint=plate.querySelector('.inspection-hint');
+  const launch=plate.querySelector('.start-case');
+  const lesson=plate.querySelector('.inspection-lesson');
+  const controls=[...plate.querySelectorAll('[data-measure]')];
+  const buttons=controls.filter(b=>b.closest('figcaption'));
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let frame=0;
+  let pose={...checks[inspected],zoom:1,radius:0};
+  function draw(state){
+    pose=state;
+    const {x,y,zoom,radius}=state;
+    lens.setAttribute('transform','translate('+x+' '+y+') scale('+radius+')');
+    // 反向补偿镜片半径，避免边框伸缩时把器件中心拉离测点。
+    detail.setAttribute('transform','scale('+zoom/Math.max(radius,.02)+') translate('+(-x)+' '+(-y)+')');
+  }
+  function choose(i,initial=false){
+    const item=checks[i],row=window.SensorGuide?.cards.get(item.id);
+    const before=inspected;
+    inspected=i;
+    question.textContent=item.problem;
+    hint.textContent=item.hint;
+    launch.href='#case/'+item.id;
+    launch.firstChild.nodeValue='看 '+(row?.item.maker==='STMicroelectronics'?'ST':row?.item.maker||'厂商')+' 的排查过程 ';
+    lesson.href='#lesson/'+entries[i][2];
+    lesson.textContent=entries[i][1]+'实验 ↗';
+    controls.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.measure===i)));
+    const stop={x:item.x,y:item.y,zoom:1.82,radius:1};
+    cancelAnimationFrame(frame);
+    if(reduce.matches||(initial&&!firstPlate)){draw(stop);return}
+    // 视线先移动，镜片途中略收小，抵达前才让放大倍率重新升高。
+    const start=performance.now(),from=pose,ms=initial?780:565;
+    function tick(now){
+      if(!plate.isConnected||document.hidden||reduce.matches){draw(stop);return}
+      const t=Math.min(1,Math.max(0,(now-start)/ms)),k=t*t*(3-2*t),bend=Math.sin(k*Math.PI);
+      draw({
+        x:from.x+(stop.x-from.x)*k,
+        y:from.y+(stop.y-from.y)*k-22*bend,
+        radius:initial?1-(1-t)**3:from.radius+(1-from.radius)*k-.22*bend,
+        zoom:from.zoom+(stop.zoom-from.zoom)*k-(initial?0:.48*bend)
+      });
+      if(t<1)frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
+    if(!initial&&question.animate){
+      [question,hint].forEach((el,n)=>{
+        el.getAnimations().forEach(a=>a.cancel());
+        el.animate([{opacity:.2,transform:'translateX('+(i>before?16:-16)+'px)'},{opacity:1,transform:'none'}],
+          {duration:355,delay:65+n*68,easing:'cubic-bezier(.2,.73,.22,1)',fill:'backwards'});
+      });
+    }
+    if(ring.animate){
+      ring.getAnimations().forEach(a=>a.cancel());
+      ring.animate([{opacity:0,transform:'scale(.86)'},{opacity:.85,transform:'scale(1)'},{opacity:0,transform:'scale(1.25)'}],
+        {duration:430,delay:ms*.58,easing:'ease-out'});
+    }
+  }
+  controls.forEach(b=>{
+    b.onclick=()=>{
+      if(b.classList.contains('plate-point')&&+b.dataset.measure===inspected){
+        plate.querySelector('.plate-enlarge').click();
+      }else choose(+b.dataset.measure);
+    };
+    b.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();
+      const n=(+b.dataset.measure+(e.key==='ArrowLeft'?2:1))%3;
+      buttons[n].focus({preventScroll:true});choose(n);
+    };
+  });
+  choose(inspected,true);firstPlate=false;
+}
+
 /* 题头是一张原创采集板图版，图号对应探头、前端和转换三个阅读入口。
    放大时沿用原始 SVG；关闭原生对话框后焦点回到触发按钮。 */
 function createPlate(root) {
@@ -259,14 +350,29 @@ function createPlate(root) {
   plate.innerHTML=`
     <div class="plate-copy">
       <h1 tabindex="-1">传感器工程</h1>
-      <p>读数漂了、跳了，还是停在原地？<br>看工程师怎样用对照实验找到原因。</p>
-      <a class="start-case" href="#case/adi-mux-order-memory">先看一例 · 换通道后读数偏了 <span aria-hidden="true">→</span></a>
+      <p aria-live="polite" aria-atomic="true"><strong class="inspection-question"></strong><span class="inspection-hint"></span></p>
+      <div class="inspection-actions">
+        <a class="start-case" href="#case/adi-mux-order-memory">看排查过程 <span aria-hidden="true">→</span></a>
+        <a class="inspection-lesson" href="#lesson/driver">运放驱动实验 ↗</a>
+      </div>
     </div>
     <figure>
+      <div class="plate-view">
       <button class="plate-enlarge" aria-label="放大查看采集板示意图" aria-haspopup="dialog" type="button">${figure}
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg>
       </button>
-      <figcaption>${entries.map(([number,name,id])=>`<a href="#lesson/${id}" aria-label="${name}，进入原理实验"><i>${number}</i>${name}</a>`).join('')}</figcaption>
+      <svg class="inspection" aria-hidden="true" viewBox="0 0 780 356">
+        <defs><clipPath id="inspection-circle"><circle r="74"/></clipPath></defs>
+        <g class="inspection-lens" transform="scale(0)">
+          <circle r="77" fill="var(--bg)" stroke="#183b35" stroke-width="2"/>
+          <g clip-path="url(#inspection-circle)"><image href="sampling-plate.svg" width="780" height="356"/></g>
+          <circle r="72" fill="none" stroke="#a25114" stroke-width="1.6"/>
+          <circle class="lens-rim" r="80" fill="none" stroke="#a25114" opacity="0" stroke-width="2"/>
+        </g>
+      </svg>
+      ${checks.map(({x,y},i)=>`<button type="button" class="plate-point" data-measure="${i}" style="left:${100*x/780}%;top:${100*y/356}%" aria-label="查看${entries[i][1]}案例"></button>`).join('')}
+      </div>
+      <figcaption role="group" aria-label="按测点切换工程案例">${entries.map(([number,name],i)=>`<button type="button" data-measure="${i}"><i>${number}</i>${name}</button>`).join('')}</figcaption>
     </figure>
     <dialog aria-labelledby="plate-title">
       <div class="plate-heading"><h2 id="plate-title">测量探头与采集板</h2><button type="button" aria-label="关闭示意图">关闭 ×</button></div>
@@ -296,6 +402,7 @@ function createPlate(root) {
     onBackdrop=false;
   });
   root.prepend(plate);
+  inspectBoard(plate,entries);
 }
 
 /* 主程序负责计算、课程与记录。这里将预先生成的示波器单独挂在两个原理专题，
