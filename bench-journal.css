@@ -194,6 +194,46 @@ input[type=range]:active::-webkit-slider-thumb {box-shadow:0 0 0 5px color-mix(i
 .path-future {max-width:1050px}
 .case-bridge {max-width:980px;padding:16px 22px 8px;margin:12px 0;background:var(--panel2);border-left:2px solid var(--brown)}
 .case-bridge p {font-size:16px;line-height:1.9;margin:6px 0 0}
+.mux-demo {margin:16px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:6px;container-type:inline-size}
+.mux-controls {display:grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;background:var(--panel2);border-radius:5px}
+.mux-controls:before {content:"";position:absolute;inset:0 auto 0 0;width:calc(100% / 3);z-index:-1;background:var(--green);border-radius:5px;transform:translateX(calc(var(--step) * 100%))}
+.mux-controls button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:5px;background:transparent;border:0;font:600 15px/1.45 var(--sans);color:var(--ink);cursor:pointer}
+.mux-controls button span {font:normal 13px/1.3 var(--mono)}
+.mux-controls button[aria-pressed=true] {color:white}
+.mux-body {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,1fr);gap:24px;align-items:center;padding:20px 0 14px}
+.mux-graph {display:grid;grid-template-columns:auto 1fr;gap:8px;font:12px/1.4 var(--sans);color:var(--muted);padding:8px 0 25px;--dot:var(--green)}
+.mux-graph.is-high {--dot:var(--brown)}
+.mux-axis {display:flex;flex-direction:column;align-items:end;justify-content:space-between;margin:-8px 0;font-family:var(--mono)}
+.mux-points {height:94px;display:grid;grid-template-columns:repeat(5,1fr);border-block:1px solid #b9c6ba;background:linear-gradient(#dbe4da 1px,transparent 1px) 0 0/100% calc(100% / 3)}
+.mux-points span {position:relative;text-align:center;padding-top:102px;line-height:16px;white-space:nowrap}
+.mux-points i {position:absolute;top:0;left:50%;height:92px;width:0;pointer-events:none}
+.mux-points i:before,.mux-points i:after {content:"";position:absolute;bottom:0;left:0;background:var(--dot)}
+.mux-points i:before {width:6px;opacity:.23;transform:translateX(-50%);height:var(--error)}
+.mux-points i:after {width:11px;height:11px;transform:translate(-50%,50%);border-radius:50%;bottom:var(--error);box-shadow:0 0 0 4px var(--panel)}
+.mux-report span {font-size:14px;color:var(--muted)}
+.mux-report strong {display:block;font:600 23px/1.4 var(--mono);color:var(--green)}
+.is-high + .mux-report strong {color:var(--brown)}
+.mux-report p {font:15px/1.65 var(--sans);margin:4px 0 0;min-height:5em}
+.mux-demo small {display:block;border-top:1px solid var(--line);padding-top:9px;font:13px/1.65 var(--sans);color:var(--muted)}
+@container (max-width:610px) {
+  .mux-body {display:block}
+  .mux-controls button {flex-direction:column;font-size:13px;gap:1px;padding-inline:0}
+  .mux-report {margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px}
+  .mux-report p {flex-basis:100%;font-size:14px}
+  .mux-report strong {font-size:18px}
+  .mux-report span {font-size:13px}
+  .mux-graph {font-size:11px;gap:4px}
+}
+@media(max-width:500px){.mux-demo {padding:10px;margin-inline:-8px}}
+@media(prefers-reduced-motion:no-preference) {
+  .mux-controls:before {transition:transform .32s cubic-bezier(.22,.85,.28,1)}
+  .mux-controls button {transition:color .18s}
+  .mux-points i:before,.mux-points i:after {transition:height .46s cubic-bezier(.22,.8,.2,1),bottom .46s cubic-bezier(.22,.8,.2,1),background .24s;transition-delay:var(--lag,0ms)}
+  .mux-points span:nth-child(2) {--lag:35ms}
+  .mux-points span:nth-child(3) {--lag:70ms}
+  .mux-points span:nth-child(4) {--lag:105ms}
+  .mux-points span:nth-child(5) {--lag:140ms}
+}
 /* 首页只有一个实色起点，已有问题的读者可以直接进入检索区。 */
 .lookup-head {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:24px;margin-bottom:8px}
 .symptom-shortcuts {display:flex;gap:clamp(16px,3vw,36px);margin-bottom:20px;border-bottom:1px solid var(--line)}

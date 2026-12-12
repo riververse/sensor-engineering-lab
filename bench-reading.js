@@ -197,9 +197,60 @@
         node('p','想象两路电压一高一低。开关刚切到低电压那一路，电路中的电压还没完全降下来。每轮都在相同的时刻读数，就可能每次都偏高一点。对照固定通道和交替扫描，才能把这一点差别找出来。'));
       const next=node('a','用简化模型观察等待时间的影响 →','text-link');
       next.href='#scope/adc';
-      bridge.append(next);
+      bridge.append(muxComparison(),next);
       brief.after(bridge);
     }
+  }
+
+  /**
+   * 入门案例第三节的独立单极模型。每轮只记录低路，固定和交替两种
+   * 输入都取稳态；动画只移动五个误差标记，数值与结论在选择时立即更新。
+   * 不复用原理实验的 ADC 参数，避免将两份教学假设或厂商数据混在一起。
+   */
+  function muxComparison(){
+    const modes=[
+      ['固定低路',2,'每次都读 1 V，节点已经稳定。用这组结果做基准。'],
+      ['交替扫描',2,'从 3 V 切到 1 V，等 2 μs 就读。五次同样偏高，单看读数的波动会漏掉问题。'],
+      ['延长等待',5,'仍在 3 V 和 1 V 之间切换。多等 3 μs 能减小残差，也会占用每路的采样时间。']
+    ];
+    const panel=node('div','','mux-demo');
+    const controls=node('div','','mux-controls');
+    controls.setAttribute('role','group');
+    controls.setAttribute('aria-label','切换低电压通道的采样条件');
+    const graph=node('div','','mux-graph');
+    graph.setAttribute('aria-hidden','true');
+    graph.innerHTML='<div class="mux-axis"><span>+15 mV</span><span>0 mV</span></div>'+
+      '<div class="mux-points">'+Array.from({length:5},(_,n)=>'<span><i></i>第 '+(n+1)+' 次</span>').join('')+'</div>';
+    const report=node('div','','mux-report');
+    report.setAttribute('aria-live','polite');
+    report.setAttribute('aria-atomic','true');
+    const value=node('strong',''),note=node('p','');
+    report.append(node('span','低路相对 1 V 的偏差'),value,note);
+    const body=node('div','','mux-body');
+    body.append(graph,report);
+    function choose(index){
+      const [,wait,text]=modes[index];
+      // 交替时前一轮的高路也带残差。解两路稳态递推得到低路误差
+      // (3 V − 1 V) × a / (1 + a)，图中纵轴固定 0 到 15 mV。
+      const a=Math.exp(-wait/.4),error=index===0?0:2000*a/(1+a);
+      Array.from(controls.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+      controls.style.setProperty('--step',index);
+      graph.style.setProperty('--error',error/15*100+'%');
+      graph.classList.toggle('is-high',index===1);
+      value.textContent=error?'+'+error.toFixed(3)+' mV':'0 mV';
+      note.textContent=text;
+    }
+    modes.forEach(([caption,wait],i)=>{
+      const button=node('button',caption);
+      button.type='button';
+      button.dataset.muxMode=i;
+      button.append(node('span',wait+' μs'));
+      button.onclick=()=>choose(i);
+      controls.append(button);
+    });
+    panel.append(controls,body,node('small','教学模型 · 只看稳态下的五次低路读数，时间常数为 0.4 μs，未加入噪声。图中数值不代表厂商实测。'));
+    choose(1);
+    return panel;
   }
 
   /**
