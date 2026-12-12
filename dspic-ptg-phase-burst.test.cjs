@@ -22,7 +22,7 @@ test('PWM-relative phase offsets are not single-cycle sampling rates',()=>{
 test('published-style case keeps software, trigger and aperture evidence separate',()=>{
  const ctx={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+'/engineering-cases.js','utf8'),ctx);
  const cases=ctx.window.SensorCases,c=cases.find(x=>x.id==='dspic33ak-ptg-phase-burst');
- a.equal(cases.length,47);a.equal(c.id,'dspic33ak-ptg-phase-burst');a.equal(c.reproduction,'未本站实物复现');a.equal(c.status,'待学习');
+ a.equal(cases.length,48);a.equal(c.id,'dspic33ak-ptg-phase-burst');a.equal(c.reproduction,'未本站实物复现');a.equal(c.status,'待学习');
  const s=JSON.stringify(c);for(const t of ['TRGSRC 30','25 个请求','24 个交点','26 个相位','496/504 ns','模拟采样孔径','尚未执行','未运行固件'])a(s.includes(t),t);
- a(ctx.window.SensorCaseOverviews[c.id]);a(fs.readFileSync(__dirname+'/index.html','utf8').includes('engineering-cases.js?v=20261211.1'));
+ a(ctx.window.SensorCaseOverviews[c.id]);a(fs.readFileSync(__dirname+'/index.html','utf8').includes('engineering-cases.js?v=20261212.1'));
 });

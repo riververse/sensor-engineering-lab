@@ -353,3 +353,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/stm32f103-quadrature-filter-order`. Read RM0008 Rev 21 and test the pulse-width and inter-channel phase margins separately.
 - `node --test f103-quadrature-filter.test.cjs` runs an independent ideal sampling model. No board test.
+
+### Baumer EB260F diagnostic count continuity (verified 2026-12-12)
+
+- Route: `#case/baumer-eb260f-iolink-count-continuity`. Distinguishes a stopped shaft, a driven output that halted increments, and high impedance in the specified diagnostic mode.
+- `node --test baumer-eb260f-continuity.test.cjs` runs the original count-gap model. No device test.

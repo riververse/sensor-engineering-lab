@@ -48,7 +48,7 @@ test('separate conservative phase-order and pulse-width conditions',()=>{
 test('case preserves provenance and distinct acceptance criteria',()=>{
   const ctx={window:{}};vm.runInNewContext(fs.readFileSync('engineering-cases.js','utf8'),ctx);
   const id='stm32f103-quadrature-filter-order', c=ctx.window.SensorCases.find(x=>x.id===id);
-  a.equal(ctx.window.SensorCases.length,47);a.equal(c.status,'待学习');a.equal(c.reproduction,'未本站实物复现');
+  a.equal(ctx.window.SensorCases.length,48);a.equal(c.status,'待学习');a.equal(c.reproduction,'未本站实物复现');
   a.equal(c.sources.length,3);a.match(c.blocks[2].paragraphs[1],/16\+16.*\+32.*16\+16.*−32/);
   a.match(ctx.window.SensorCaseOverviews[id].takeaway,/分别验收/);
 });

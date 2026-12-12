@@ -35,7 +35,7 @@ test('new case is pending study and gives primary source anchors',()=>{
   const box={window:{}};
   vm.runInNewContext(fs.readFileSync(__dirname+'/engineering-cases.js','utf8'),box);
   const c=box.window.SensorCases.find(x=>x.id==='adi-ad4682-rolling-average-transition');
-  a.equal(box.window.SensorCases.length,47);
+  a.equal(box.window.SensorCases.length,48);
   a.equal(c.id,'adi-ad4682-rolling-average-transition');
   a.equal(c.status,'待学习');
   a.equal(c.reproduction,'未本站实物复现');
