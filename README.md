@@ -381,3 +381,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/baumer-eb260f-iolink-count-continuity`. Distinguishes a stopped shaft, a driven output that halted increments, and high impedance in the specified diagnostic mode.
 - `node --test baumer-eb260f-continuity.test.cjs` runs the original count-gap model. No device test.
+
+### Sin/Cos bidirectional sample-skew diagnosis (verified 2026-12-13)
+
+- Route: `#case/ti-sincos-sample-skew-bidirectional`. Tested in an ideal host model only; TI documentation describes the reference design, not these example values.
+- Run `node --test sincos-sample-skew.test.cjs` to reproduce the signed-frequency fit and held-out reversal.

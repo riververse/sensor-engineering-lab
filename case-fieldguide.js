@@ -244,6 +244,11 @@
       'STM32F103RB · 正交编码器高速反向计数',
       'ST 的计数方向表依据滤波后的边沿和另一路的电平判断方向。两路滤波的确认时间不同，先后关系就可能改变。'
     ],
+    'ti-sincos-sample-skew-bidirectional': [
+      'sync position drift','编码器 正余弦 正弦 余弦 椭圆 正反向 校准 静态相差 采样时差',
+      'Sin/Cos · 正转校圆后，反转角度误差更大',
+      'TI 参考设计使用双通道同时采样；站内用理想离线信号拆分两路采样的等效时差与静态相差。'
+    ],
     'baumer-eb260f-iolink-count-continuity': [
       'position lost protocol','编码器 停转 静止 诊断 漏计 丢脉冲 高阻 位置失效 断流 IO-Link IOLink',
       'EB260F · A/B 恢复跳变，累计位置还可信吗？',
