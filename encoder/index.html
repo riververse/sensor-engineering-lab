@@ -7,12 +7,13 @@
   <meta name="description" content="从光学、磁学与电感读头到双道游标、M/N/S 三码道解算，动手复现错周、错段和跨零点，读厂商案例做工程验证。">
   <title>编码器工程 · 传感器工程实验室</title>
   <link rel="icon" href="../favicon.svg">
+  <style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
   <link rel="stylesheet" href="../style.css?v=20261212.11">
   <link rel="stylesheet" href="../bench-journal.css?v=20261213.1">
-  <link rel="stylesheet" href="../reader.css?v=20261212.13">
-  <script defer src="plate.js?v=20261212.13"></script>
+  <link rel="stylesheet" href="../reader.css?v=20261213.2">
   <script defer src="model.js?v=20261212.12"></script>
-  <script defer src="lesson.js?v=20261212.13"></script>
+  <script defer src="plate.js?v=20261213.3"></script>
+  <script defer src="lesson.js?v=20261213.3" blocking="render"></script>
 </head>
 <body class="encoder">
 <a class="skip" href="#optical">跳到正文</a>
@@ -54,6 +55,19 @@
         <span class="eyeline">01　/　读头原理</span><h2>光学式怎样看见一条刻线？</h2>
         <p>想象把两张有细缝的纸叠在一起，对着光缓慢错开。透过的光会忽明忽暗。把一张纸换成随轴旋转的光栅，另一张换成固定的分析光栅与接收阵列，就得到一种透射式读头的直观模型。反射式读头则让光从标尺返回。</p>
         <figure class="mechanism" data-kind="optical"></figure>
+        <div class="optical-bench">
+          <div class="optical-title"><b>同一根轴，微转一小步</b><output id="local-angle"></output></div>
+          <div class="optical-channels" aria-label="两路归一化信号">
+            <div><b>X</b><i><span></span></i><output></output></div>
+            <div><b>Y</b><i><span></span></i><output></output></div>
+          </div>
+          <div class="experiment-buttons">
+            <button id="reverse-opt" type="button">−0.09°</button>
+            <button id="advance-opt" type="button">+0.09°</button>
+            <a href="#phase" id="to-phase">在相图上看 ↘</a>
+          </div>
+          <p class="small-print">按每圈 1024 周期的主道计算。轴只转 0.09°，电相位就变化 92.16°。上图的光路仅示意方向，下面两条是去直流后的理想读数。</p>
+        </div>
         <h3>同样亮，可能正在变亮，也可能正在变暗</h3>
         <p>只量一路光强，在一个周期里通常有两个位置给出同样的读数。让第二组探测信号在空间上错开四分之一周期，经光学整形、差分和归一化后，可得到近似正交的两路模拟信号。两路一起看，才能分清周期内的位置。</p>
         <p>把这对信号整形成方波 A、B，可按先后次序增减计数。只保存增量计数时，断电丢失计数就需要重建参考位置。绝对式读头在当前位置还读取额外编码信息，例如下文的多条游标码道。</p>
@@ -92,7 +106,7 @@
           <h3>误差实验 · 椭圆上的读数</h3>
           <p>拖动相位，比较原始读数和校正读数。橙色是原始信号，青色是归一化后的信号。</p>
           <svg id="locus" viewBox="0 0 520 216" role="img" aria-label="左侧是正余弦相图，右侧是两路信号随相位变化的曲线"></svg>
-          <label>输入电角度 <output id="phase-value"></output><input id="phase-control" type="range" min="0" max="359" value="42"></label>
+          <label>输入电角度 <output id="phase-value"></output><input id="phase-control" type="range" min="0" max="359.99" step=".01" value="42"></label>
           <div class="experiment-buttons" role="group" aria-label="选择两路信号的误差"><button data-pair="ideal">理想</button><button data-pair="gain">Y 幅值降低</button><button data-pair="offset">再加偏置</button></div>
           <div class="metrics-line" id="pair-values"></div>
           <p class="result" id="pair-notes"></p>
@@ -128,6 +142,7 @@
           <div class="experiment-buttons" role="group" aria-label="注入单项电角度偏差"><button data-errors="0,0">无偏差</button><button data-errors="1,0">N +1°</button><button data-errors="6.5,0">N +6.5°</button><button data-errors="0,6.5">S +6.5°</button></div>
           <div class="metrics-line" id="decoded"></div>
           <p id="diagnosis" class="result" role="status"></p>
+          <div class="diagnosis-next"><a id="diagnosis-next" href="#validation">对照台架验证 →</a><a href="#faults">看故障案例 ↓</a><button type="button" id="mns-preset">载入 73.8° 示例</button></div>
           <details><summary>展开当前读数的逐步计算</summary><div id="calculation"></div></details>
         </div>
         <h3>第一级，找出 32 段中的哪一段</h3>

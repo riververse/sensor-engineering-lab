@@ -129,3 +129,180 @@ html:has(body.encoder){scroll-behavior:auto}
   .site-header nav{font-size:12px}
   .encoder-nav select{font-size:13px}
 }
+
+/* 位置测量展台。封面、专题和读头实验共用插图与仪表样式。
+   桌面上仪表与说明相邻，手机上仪表紧跟手势区域，调节时不必回滚找读数。 */
+.engine-cover[data-mode]{
+  --etch:#becdc1;
+  --amber:#a14e21;
+  --move:cubic-bezier(.24,.72,.24,1);
+  grid-template-columns:minmax(0,.88fr) minmax(0,1.17fr);
+  gap:22px clamp(22px,4.4vw,76px);
+  padding-block:clamp(22px,2vw,32px) clamp(18px,2vw,32px);
+}
+.engine-cover[data-mode] .intro-copy{align-self:end}
+.engine-cover[data-mode] .eyeline{display:inline-flex;align-items:center;gap:12px}
+.engine-cover[data-mode] .eyeline:before{content:"";display:block;width:34px;height:1px;background:var(--amber)}
+.engine-cover[data-mode] .intro-copy h1{font-size:clamp(36px,4.9vw,69px);margin:.17em 0 .23em;letter-spacing:.025em}
+.engine-cover[data-mode] .intro-copy p{line-height:1.83;margin-bottom:20px;max-width:24em}
+.engine-cover[data-mode] .primary{gap:13px}
+.engine-cover[data-mode] .primary span{font-size:18px}
+.engine-cover[data-mode] .primary:hover span{transform:translateX(2px)}
+.engine-cover[data-mode] figure{grid-area:1/2/3/3;max-width:683px;min-width:0}
+.engine-cover[data-mode] .resume-link{margin:5px 0 0}
+.disc-readout{align-self:start;min-width:0;width:100%;max-width:450px;border-block:1px solid var(--etch);padding:12px 0;display:grid}
+.scope-label{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);line-height:1.5;gap:6px;margin-bottom:5px}
+.scope-label b,.scope-legend b,.phase-track em{font:600 15px/1.3 var(--mono);font-variant-numeric:tabular-nums;color:inherit}
+.scope-label b{color:var(--ink);display:inline-block;min-width:7ch;text-align:right}
+.mini-plot{display:flex;align-items:center;gap:15px;height:64px}
+.mini-plot svg{width:100%;min-width:0;height:auto;max-height:64px}
+.scope-legend{flex:none;display:grid;font:600 15px/1.65 var(--mono)}
+.scope-legend span{display:flex;gap:10px}
+.scope-legend span:first-child{color:var(--green)}
+.scope-legend span+span{color:var(--amber)}
+.scope-legend b{min-width:5ch;text-align:right}
+.signal-output,.flatten-output{grid-area:1/1;min-width:0}
+.flatten-output{opacity:0;visibility:hidden;transform:translateY(6px)}
+.phase-track{height:21px;font:500 14px/1 var(--mono);color:var(--phase-color);display:flex;align-items:center;gap:12px}
+.phase-track span{flex:1;height:5px;background:#dfe5da}
+.phase-track i{height:100%;display:block;background:var(--phase-color);transform-origin:left}
+.phase-track em{text-align:right;min-width:5ch}
+[data-mode=split] .flatten-output{opacity:1;transform:none;visibility:visible}
+[data-mode=split] .signal-output{opacity:0;transform:translateY(-6px);visibility:hidden}
+
+/* 图中投影已在局部坐标系建立。平移、缩放作用在轴心所在的外层组，
+   旋转只由传感器模型控制，切换观察方式始终保持当前机械角。 */
+.rotary-plate{font-family:var(--sans);color:var(--green);-webkit-tap-highlight-color:transparent;overflow:visible}
+.rotary-plate .stack-guide,.rotary-plate .split-key,.rotary-plate .zoom-light{opacity:0;pointer-events:none}
+.rotary-plate .split-key{transform:translate(-14px,0)}
+.rotary-plate .zoom-light{transform-origin:457px 166px;transform:scale(.72)}
+.rotary-plate [data-open]{cursor:pointer}
+.rotary-plate .prime-key g:hover circle:not(.extra-hit){fill:#f59145}
+.rotary-plate .opt-head:hover .rays{opacity:.78}
+[data-mode=light] .prime-key,[data-mode=split] .prime-key,
+[data-mode=split] .opt-head{opacity:0;pointer-events:none}
+[data-mode=split] .opt-head{transform:translate(0,-24px)}
+[data-mode=split] .stack-guide,[data-mode=split] .split-key,
+[data-mode=light] .zoom-light{opacity:1;transform:none}
+[data-mode=light] .opt-head{transform:translate(-213px,57px) scale(.63);pointer-events:none}
+[data-mode=light] :is(.plinth,.band,.spindle){transform:translate(-151px,37px) scale(.63)}
+[data-mode=split] .plinth{transform:translate(-70px,83px) scale(.81,.68)}
+[data-mode=split] .spindle{transform:translate(-70px,83px) scale(.81,.68)}
+[data-mode=split] .band-2{transform:translate(-70px,9px) scale(.82,.49)}
+[data-mode=split] .band-1{transform:translate(-70px,-62px) scale(.82,.49)}
+[data-mode=split] .band-0{transform:translate(-70px,-133px) scale(.82,.49)}
+.instrument-controls{display:flex;align-items:center;gap:15px;min-height:46px;margin-top:6px;min-width:0}
+.view-buttons{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;gap:0;position:relative;border-bottom:1px solid var(--etch)}
+.view-buttons button,.instrument-controls .make-turn,.diagnosis-next button{
+  appearance:none;border:0;background:none;color:var(--muted);font:500 14px/1.5 var(--sans);padding:7px 6px;white-space:nowrap;min-height:44px;
+}
+.view-buttons button[aria-pressed=true]{color:var(--green);font-weight:650}
+.view-buttons button:hover,.instrument-controls .make-turn:hover,.diagnosis-next button:hover{color:var(--amber)}
+.view-buttons i{position:absolute;bottom:-1px;left:0;width:33.333%;height:2px;background:var(--green);pointer-events:none}
+[data-mode=light] .view-buttons i{left:33.333%}
+[data-mode=split] .view-buttons i{left:66.666%}
+.instrument-controls .rotate-control{flex:1;min-width:0;gap:7px;font-size:14px}
+.instrument-controls .rotate-control span{white-space:nowrap}
+.instrument-controls .rotate-control output{min-width:7ch;font:600 15px/1.3 var(--mono);font-variant-numeric:tabular-nums;color:var(--amber)}
+.instrument-controls .make-turn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:8px;border:1px solid #9eb6a8;border-radius:50%;color:var(--green)}
+.instrument-controls .make-turn svg{display:block;width:15px}
+.instrument-controls .make-turn[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+.diagnosis-next{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-block:6px}
+.diagnosis-next a{color:var(--green);font-weight:600;font-size:15px;line-height:1.6;padding:8px 0}
+.diagnosis-next button{padding:5px 0;text-decoration:underline;text-underline-offset:4px}
+#diagnosis[data-error=true]{background:#f7e9d4;color:#72300d}
+@media(prefers-reduced-motion:no-preference){
+ .rotary-plate :is(.band,.plinth,.spindle,.opt-head,.split-key,.prime-key,.zoom-light,.stack-guide){
+   transition:transform .73s var(--move),opacity .25s ease;
+ }
+ [data-mode=split] .band-0{transition-delay:0s}
+ [data-mode=split] .band-1{transition-delay:.065s}
+ [data-mode=split] .band-2{transition-delay:.13s}
+ [data-mode=split] :is(.stack-guide,.split-key),[data-mode=light] .zoom-light{
+   transition:opacity .32s .27s ease-out,transform .58s .17s var(--move)
+ }
+ .signal-output,.flatten-output{transition:opacity .22s,transform .32s var(--move),visibility .22s}
+ .view-buttons i{transition:width .29s var(--move),left .36s var(--move)}
+ .intro-actions .primary span{transition:transform .26s var(--move)}
+ .opening-disc .band-0{animation:lay-fine 1.2s var(--move) backwards}
+ .opening-disc .band-1{animation:lay-coarse 1.04s var(--move) backwards}
+ .opening-disc .band-2{animation:lay-sector .88s var(--move) backwards}
+ .opening-disc .opt-head{animation:set-head 1s .26s var(--move) backwards}
+ .opening-disc .prime-key{animation:open-chapter .43s .72s ease-out backwards}
+ @keyframes lay-fine{from{opacity:.08;transform:translateY(-84px)}}
+ @keyframes lay-coarse{from{opacity:.2;transform:translateY(-55px)}}
+ @keyframes lay-sector{from{opacity:.5;transform:translateY(-28px)}}
+ @keyframes set-head{from{opacity:0;transform:translate(50px,-12px)}}
+}
+@media(max-width:1080px){
+ .engine-cover[data-mode]{gap:14px 25px;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr)}
+ .engine-cover[data-mode] .intro-copy p{font-size:16px;line-height:1.75;margin-bottom:14px}
+ .engine-cover[data-mode] .intro-actions{gap:5px 12px}
+ .engine-cover[data-mode] .intro-actions .primary{font-size:15px;padding:10px 15px}
+ .engine-cover[data-mode] .intro-actions .text-link{font-size:14px}
+ .instrument-controls{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px 8px}
+ .view-buttons{grid-column:1/-1;justify-content:center;justify-self:center}
+ .view-buttons button{padding-inline:17px}
+ .instrument-controls .rotate-control{max-width:none;width:100%}
+}
+@media(max-width:750px){
+ .engine-cover[data-mode]{display:flex;flex-direction:column;gap:9px;align-items:stretch;padding-block:19px 14px}
+ .engine-cover[data-mode] .intro-copy,.disc-readout{align-self:stretch}
+ .engine-cover[data-mode] .intro-copy h1{font-size:clamp(33px,9vw,46px);margin:.13em 0}
+ .engine-cover[data-mode] .intro-copy p{line-height:1.65;max-width:34em;margin-bottom:10px}
+ .engine-cover[data-mode] figure,.disc-readout{max-width:490px;margin:auto}
+ .engine-cover[data-mode] .intro-actions .primary{min-height:44px;padding:7px 12px;gap:8px}
+ .engine-cover[data-mode] .intro-actions .text-link{font-size:14px}
+ .disc-readout{padding:8px 0 3px;border-bottom:0}
+ .scope-label{margin-bottom:1px;font-size:13px}
+ .scope-label b,.scope-legend b,.phase-track em{font-size:14px}
+ .mini-plot{height:55px}
+ .phase-track{height:18px}
+ .mini-plot svg{max-height:55px}
+ .instrument-controls{margin-top:1px;gap:5px 9px}
+ .view-buttons{justify-self:stretch;display:grid;grid-template-columns:repeat(3,1fr)}
+ .view-buttons button{padding:7px 0}
+ .engine-cover[data-mode] .view-buttons i{width:33.333%;left:0}
+ .engine-cover[data-mode=light] .view-buttons i{left:33.333%}
+ .engine-cover[data-mode=split] .view-buttons i{left:66.666%}
+ .instrument-controls .make-turn{width:42px;min-height:42px;height:42px}
+}
+@media(max-width:360px){
+ .engine-cover[data-mode] .intro-actions .primary,.engine-cover[data-mode] .intro-actions .text-link{font-size:13px}
+ .engine-cover[data-mode] .intro-copy p{font-size:15px}
+ .engine-cover[data-mode] .eyeline{font-size:12px}
+ .scope-label{font-size:12px}
+ .scope-legend span{gap:3px}
+}
+
+/* 光学章节在剖面旁保留当前角度。条形以中央零轴为基准，负值向左。 */
+.optical-bench{border-bottom:1px solid var(--line);padding:0 2px 14px;margin-bottom:19px}
+.optical-title,.optical-channels>div{display:flex;align-items:center;gap:13px;justify-content:space-between}
+.optical-bench .optical-channels{margin:10px 0}
+.optical-channels>div{color:var(--green);height:27px;font-size:15px}
+.optical-channels>div+div{color:var(--orange)}
+.optical-channels>div b{color:inherit;width:1.2em}
+.optical-channels i{display:block;height:7px;flex:1;position:relative;background:#dce4d7}
+.optical-channels i::before{content:"";position:absolute;top:-4px;left:50%;height:15px;border-left:1px solid var(--ink)}
+.optical-channels span{position:absolute;left:50%;display:block;width:50%;background:currentColor;height:100%;transform-origin:left}
+.optical-title output,.optical-channels output{font:600 16px/1.4 var(--mono);min-width:6ch;text-align:right}
+.optical-title output{color:var(--green)}
+.optical-bench a{margin-left:auto;color:var(--green);padding:9px 0;font-weight:600;font-size:15px}
+.encoder article .optical-bench .small-print{margin:10px 0 0}
+@media(max-width:360px){
+  .optical-bench .experiment-buttons{gap:4px}
+  .optical-bench .experiment-buttons button{font-size:13px;padding-inline:7px}
+  .optical-bench a{font-size:13px}
+  .optical-title{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ [data-kind="optical"] svg path,[data-kind="optical"] svg rect{transition:opacity .16s ease-out}
+}
+@media(prefers-reduced-motion:no-preference){
+ ::view-transition-group(sensor-angle),
+ ::view-transition-group(sensor-traces),
+ ::view-transition-group(sensor-optical){animation-duration:.49s;animation-timing-function:cubic-bezier(.22,.75,.28,1)}
+}
+@media(prefers-reduced-motion:reduce){
+ ::view-transition-group(*),::view-transition-new(*),::view-transition-old(*){animation:none!important}
+}

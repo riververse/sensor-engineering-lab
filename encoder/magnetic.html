@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf8f1">
+  <meta name="description" content="从迈来芯多像素磁传感器发布入手，动手测量两处的磁场，试出差分抑制杂散磁场的条件和局限。">
+  <title>多像素磁传感器怎样抵消干扰？ · 传感器工程实验室</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="../style.css?v=20261212.11">
+  <link rel="stylesheet" href="../bench-journal.css?v=20261213.1">
+  <link rel="stylesheet" href="magnetic.css?v=20261213.1">
+  <script defer src="magnetic.js?v=20261213.1"></script>
+</head>
+<body>
+<a class="skip" href="#principle">跳到差分原理</a>
+<header class="site-header">
+  <div class="masthead">
+    <a class="river" href="../../signal-learning-lab/start/" aria-label="回到江河奔涌首页"><svg width="28" height="24" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M1 7Q6 1 16 5T31 3M1 14Q6 8 16 12T31 10M1 21Q6 15 16 19T31 17"/></svg>RIVER</a>
+    <a class="brand" href="../">传感器工程实验室</a>
+  </div>
+  <nav aria-label="主导航"><a href="../">首页</a><a href="./" aria-current="location" class="active">编码器</a><a href="../#cases">工程案例</a><a href="../#path">原理实验</a><a href="../#sources">资料</a></nav>
+</header>
+<main>
+  <section id="news" class="front" aria-labelledby="headline">
+    <div>
+      <a class="return" href="../../signal-learning-lab/start/#learning-now">← 近期学习动态</a>
+      <div class="kicker">行业前沿　 /　<time datetime="2026-12-10">2026.12.10</time></div>
+      <h1 id="headline">多测一个位置，<br>能消掉干扰吗？</h1>
+      <p>轴明明没转，电机一通电，角度却跳了。迈来芯（Melexis）新发布的两款多像素磁传感器，提供了一条排查思路。先看干扰在芯片两侧是否一样强。</p>
+      <div class="actions"><a class="primary" href="#experiment">动手调磁场 ↓</a><a href="#devices">对比两款器件 ↓</a></div>
+    </div>
+    <figure>
+      <svg viewBox="0 0 620 360" class="drawing" role="img" aria-labelledby="cut-caption">
+          <title id="cut-caption">四个像素测量空间上不同位置的磁场。示意图选用对侧的 A、B 两点做差。</title>
+          <defs>
+            <pattern id="point-paper" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#d8ded1"/></pattern>
+            <pattern id="hatch" width="5" height="5" patternTransform="rotate(18)" patternUnits="userSpaceOnUse"><path d="M0 0V5" stroke="#f6eed7"/></pattern>
+            <linearGradient id="mica" x2="70%" y2="100%"><stop stop-color="#fcfcf4"/><stop offset=".57" stop-color="#dfeddb"/><stop offset="1" stop-color="#b8d3c0"/></linearGradient>
+            <linearGradient id="copper"><stop stop-color="#c97836"/><stop offset=".38" stop-color="#f1d2a6"/><stop offset="1" stop-color="#bc602a"/></linearGradient>
+            <linearGradient id="iron"><stop stop-color="#2e6c63"/><stop offset=".48" stop-color="#89ae98"/><stop offset="1" stop-color="#184944"/></linearGradient>
+            <rect id="toe" width="12" height="17" y="-143" rx="2" fill="url(#copper)" stroke="#765331" stroke-width="1.3"/>
+            <g id="pins"><use href="#toe" x="-98"/><use href="#toe" x="-70"/><use href="#toe" x="-42"/><use href="#toe" x="-14"/><use href="#toe" x="14"/><use href="#toe" x="42"/><use href="#toe" x="70"/><use href="#toe" x="98"/></g>
+            <g id="loop" fill="none" stroke-width="1.7">
+              <circle r="36"/><circle r="32"/><circle r="28"/><circle r="24"/><circle r="20"/>
+              <path d="M-41 0H41M0 -41V41" stroke-width="1"/>
+              <circle r="9" fill="currentColor" stroke="#fffffa" stroke-width="2"/>
+            </g>
+            <g id="flux" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M228 97 C172 114 184 176 230 195"/>
+              <path d="M228 97 C156 108 172 180 235 202"/>
+              <path d="M228 97 C140 102 160 184 240 209"/>
+              <path d="M228 97 C124 96 148 188 245 216"/>
+              <path d="M228 97 C108 90 136 192 250 223"/>
+              <path d="M228 97 C92 84 124 196 255 230"/>
+              <path d="M228 97 C76 78 112 200 260 237"/>
+              <path d="M228 97 C60 72 100 204 265 244"/>
+            </g>
+          </defs>
+          <rect width="620" height="360" fill="url(#point-paper)"/>
+          <g stroke="#acbdb2" fill="none"><path d="M0 33V1H32 M588 1H619V33 M0 327V359H32 M588 359H619V327"/></g>
+          <path d="M11 218H609M310 0V350" stroke="#90aa97" stroke-dasharray="4 5"/>
+          <g stroke="#2b5a51" stroke-width="1.4">
+            <path fill="#2d6157" d="M70 218v16l240 108 240-108v-16z"/>
+            <path d="M70 218v16l240 108v-16z" fill="#83a997"/>
+            <g transform="matrix(1 .45 -1 .45 310 218)">
+              <use href="#pins"/><use href="#pins" transform="rotate(90)"/><use href="#pins" transform="rotate(180)"/><use href="#pins" transform="rotate(270)"/>
+              <rect x="-120" y="-120" width="240" height="240" fill="url(#mica)" stroke-width="2.6"/>
+              <rect x="-111" y="-111" width="222" height="222" fill="none"/>
+              <rect x="-103" y="-103" width="206" height="206" fill="none" stroke-dasharray="5 3" stroke="#81a48a"/>
+              <g fill="none" stroke="#84a296">
+                <path d="M0 -111V111M-111 0H111M-111 -111L111 111M-111 111L111 -111"/>
+                <circle r="17"/><circle r="21"/><circle r="25"/>
+              </g>
+              <use href="#loop" x="-55" y="55" stroke="#a84c1d" color="#c7591b"/>
+              <use href="#loop" x="55" y="-55" stroke="#135448" color="#195949"/>
+              <g stroke="#6b8b80" color="#6b8b80"><use href="#loop" x="-55" y="-55"/><use href="#loop" x="55" y="55"/></g>
+            </g>
+          </g>
+          <g class="field" opacity=".7">
+            <use href="#flux" color="#ba571f"/>
+            <use href="#flux" color="#1d6b5b" transform="translate(620) scale(-1 1)"/>
+          </g>
+          <g fill="none" stroke-width="1.7" stroke-dasharray="5 4">
+            <path stroke="#af5520" d="M200 217V125H166"/><path stroke="#195949" d="M420 217V125H454"/>
+          </g>
+          <g stroke="#254f45" stroke-width="1.7">
+            <path fill="url(#copper)" d="M204 57v38a106 40 0 0 0 106 40V97z"/>
+            <path fill="url(#iron)" d="M416 57v38a106 40 0 0 1 -106 40V97z"/>
+            <path fill="#dd8542" d="M310 17a106 40 0 0 0 0 80z"/>
+            <path fill="#478573" d="M310 17a106 40 0 0 1 0 80z"/>
+            <ellipse cx="310" cy="57" rx="106" ry="40" fill="url(#hatch)" opacity=".4"/>
+            <ellipse cx="310" cy="57" rx="27" ry="11" fill="#264e43"/>
+          </g>
+          <g class="pole" transform="translate(0 12) scale(1 .76)" fill="#fffef3"><text x="244" y="72">N</text><text x="354" y="72">S</text></g>
+          <g class="key"><text x="49" y="119" fill="#994013">像素 A</text><text x="485" y="119" fill="#175e51">像素 B</text></g>
+          <g fill="none" stroke-width="1.6"><path d="M49 128H156L200 218" stroke="#994013"/><path d="M571 128H464L420 218" stroke="#175e51"/></g>
+        </svg>
+      <figcaption>空间采样示意 · 选取两个像素比较同一方向的磁场</figcaption>
+    </figure>
+  </section>
+
+  <div class="spread">
+    <nav class="chapters" aria-label="本篇目录">
+      <b>阅读路径</b>
+      <a href="#devices">器件分工</a>
+      <a href="#principle">差分原理</a>
+      <a href="#experiment">模拟实验</a>
+      <a href="#verify">工程验证</a>
+      <a href="#sources">原始资料</a>
+    </nav>
+
+    <article>
+      <section id="devices">
+        <div class="kicker">01　 /　器件分工</div>
+        <h2>位置由谁来算？</h2>
+        <p>迈来芯在 <a href="https://www.melexis.com/en/news/2026/10dec2026-melexis-tracks-any-motion-with-multipixel-magnetic-sensors" rel="noopener" target="_blank">2026 年 12 月 10 日的英文发布稿 ↗</a> 中介绍了两款 Triaxis 多像素器件。它们能在多个位置获取磁场分布，支持旋转、直线和摇杆等测量。对单片机（MCU）开发者，关键区别在于你拿到哪一步的结果。</p>
+        <div class="devices">
+          <div><h3>MLX90396</h3><strong>主控拿到磁场数据</strong>
+            <p>可通过 SPI 或 I²C 读取磁场分量或差分数据。想自己验证标定算法，可以先保存原始读数，再离线回放同一圈数据。</p>
+          </div>
+          <div><h3>MLX90429</h3><strong>传感器可直接解算位置</strong>
+            <p>片上完成位置计算和温度补偿，可经 SPI 读取结果。选用双裸片堆叠封装时，还可以比较两条冗余通道。</p>
+          </div>
+        </div>
+        <p><b>多像素</b>描述测量点分布。<b>双裸片冗余</b>描述一个封装内用两颗芯片提供相互核对的通道。同一股外部磁场可能同时影响两条通道。即使两个读数相近，仍要用独立基准检查它们是否一起偏了。</p>
+      </section>
+
+      <section id="principle">
+        <div class="kicker">02　 /　差分原理</div>
+        <h2>减掉共同变化，留下空间差异</h2>
+        <p>一个三维像素能在一个位置读出三个方向的磁场分量。MLX90396 和 MLX90429 的每颗裸片各有四个三维像素，可选两个像素工作在梯度模式，读取同一方向上的磁场差。下面只看一个方向，磁场单位为毫特斯拉（mT）。</p>
+        <p>假设轴上的磁铁在 A、B 两点分别产生 <b>+2 和 −2 mT</b>。外部均匀磁场让两点都增加 3 mT，读数就变为 +5 和 +1 mT。两次相减都得到 4 mT。为了让结果和 A 点原来的目标值直接对照，这里把差值再除以二。</p>
+        <div class="formula">
+          <span>只有磁铁</span><code>[2 − (−2)] / 2 = 2 mT</code>
+          <span>加均匀场</span><code>(5 − 1) / 2 = 2 mT</code>
+          <span>干扰不均</span><code>(6 − 0) / 2 = 3 mT</code>
+        </div>
+        <p>第三行里，A 比 B 多受到 2 mT 干扰，结果还剩 1 mT 误差。<b>差分保留一切空间差异</b>，包括干扰源本身的差异。反过来，如果目标磁场在两点也完全相同，目标信号同样会被消掉。</p>
+      </section>
+
+      <section id="experiment">
+        <div class="kicker">03　 /　模拟实验</div>
+        <h2>轴不动，调强局部干扰</h2>
+        <p>先调节共同干扰，观察虚线和实线。再选「A 侧更强」，看半差偏离目标多少。</p>
+        <noscript>启用 JavaScript 后可以调节磁场。上表给出了三个场景的计算结果。</noscript>
+        <div class="bench" hidden>
+          <div class="presets" role="group" aria-label="切换磁场条件">
+            <button type="button" data-fields="0,0">无干扰</button>
+            <button type="button" data-fields="3,0">均匀场</button>
+            <button type="button" data-fields="3,2">A 侧更强</button>
+          </div>
+          <dl class="readings">
+            <div><dt>A 点</dt><dd id="point-a"></dd></div>
+            <div><dt>B 点</dt><dd id="point-b"></dd></div>
+            <div><dt>半差</dt><dd id="difference"></dd></div>
+            <div><dt>残余误差</dt><dd id="error"></dd></div>
+          </dl>
+          <div class="legend">
+            <span>目标磁场</span><span>半差结果</span><small>单位 mT</small>
+          </div>
+          <svg class="plot" viewBox="0 0 460 145" role="img" aria-label="一圈内目标和半差曲线，可在下方调整角度">
+            <path d="M36 24H440M36 104H440M137 9V120M238 9V120M339 9V120M440 9V120" fill="none" stroke="#cfd9ce" stroke-dasharray="3,4"/>
+            <path d="M36 9V120M36 64H440" stroke="#7a9388" fill="none"/>
+            <g text-anchor="end"><text x="28" y="29">4</text><text x="28" y="69">0</text><text x="28" y="109">−4</text></g>
+            <g text-anchor="middle"><text x="36" y="139">0°</text><text x="137" y="139">90°</text><text x="238" y="139">180°</text><text x="339" y="139">270°</text><text x="440" y="139">360°</text></g>
+            <path id="actual" stroke="#1a6458" stroke-width="3.8" fill="none"/>
+            <path id="target" stroke="#b95b20" stroke-width="2.2" stroke-dasharray="6 5" fill="none"/>
+            <path id="cursor" stroke="#344f48" stroke-width="1" d="M0 6V120"/>
+            <circle id="goal" r="6.5" stroke="#b95b20" stroke-width="2" fill="#fffef8"/>
+            <circle id="value" r="4.5" fill="#1a6458" stroke="#fffef8" stroke-width="1.2"/>
+          </svg>
+          <div class="sliders">
+            <label>轴角<input aria-label="轴角" id="angle" type="range" min="0" max="360" step="1" value="30"><span id="angle-val"></span></label>
+            <label>共同干扰<input aria-label="共同干扰" id="common" type="range" min="-6" max="6" step=".5" value="3"><span id="common-val"></span></label>
+            <label>干扰差 A−B<input aria-label="两点的干扰差 A 减 B" id="uneven" type="range" min="-4" max="4" step=".5" value="0"><span id="uneven-val"></span></label>
+          </div>
+          <p class="result" aria-live="polite" aria-atomic="true"></p>
+          <div class="tools">
+            <button type="button" id="restart">重置</button>
+            <button type="button" id="download">导出一圈数据 ↓</button>
+          </div>
+        </div>
+        <details>
+          <summary>核对公式与导出的模拟数据</summary>
+          <p>把角度 θ 换成弧度，设目标 T = 4 sin θ，共同干扰 C 为两点干扰的平均值，干扰差 D 为 A 减 B。这里特意选用大小相等、符号相反的两个目标值。</p>
+          <p>A = T + C + D/2<br>B = −T + C − D/2<br>半差 = (A − B)/2 = T + D/2</p>
+          <p>导出表按 1° 递增，从 0° 到 359°，不重复首尾。它固定当前的 C 和 D，覆盖一整圈。把 A、B 两列相减再除以二，与目标列比较，误差应恒为 D/2，允许末位舍入误差。</p>
+        </details>
+        <p class="limit">这是单轴、等增益、同步采样的理想模型。数值为教学构造，未复现芯片内部算法。单路正弦无法区分 30° 与 150°，要恢复整圈位置还需另一条独立分量。<a href="./#phase">再看正余弦求相位 →</a></p>
+      </section>
+
+      <section id="verify">
+        <div class="kicker">04　 /　工程验证</div>
+        <h2>把台架上的误差拆开看</h2>
+        <ol class="checks">
+          <li><b>先建立参照。</b>固定气隙、供电和温度，用独立角度基准记录一圈位置。选几个固定角度重复读数，得到无额外干扰时的波动范围。</li>
+          <li><b>一次只变一个条件。</b>固定轴角，比较外部电流关闭和开启时的读数。再保持电流不变，只改变干扰源的距离，重复同样的对照。</li>
+          <li><b>看两点是否一起偏。</b>若能读到两点分量，比较 A、B 各自相对基线的变化量。若只能读到角度，记录相对独立基准的误差，跨过 0° 时先折回到 ±180°，不要据此反推单个像素的数值。</li>
+          <li><b>写清有效范围。</b>记录装配方式、气隙、温度、电流、角度和最大误差。若均匀场下仍有残差，先核对增益是否匹配、采样是否同步、是否超出测量范围。</li>
+        </ol>
+        <a class="continue" href="./#magnetic">回到编码器专题，检查磁场轨迹和轴间增益 →</a>
+      </section>
+
+      <section id="sources">
+        <div class="kicker">05　 /　原始资料</div>
+        <h2>对照厂商原文</h2>
+        <p>本页采用英文首发稿的日期。中文稿正文署 12 月 11 日。器件能力按产品页归纳，实际配置还需确认具体订货型号与数据手册。</p>
+        <ul class="links">
+          <li><a href="https://www.melexis.com/zh/news/2026/10dec2026-melexis-tracks-any-motion-with-multipixel-magnetic-sensors" target="_blank" rel="noopener">迈来芯中文发布稿 · 多像素磁传感器 ↗</a></li>
+          <li><a href="https://www.melexis.com/en/product/MLX90396/triaxis-valueoptimized-magnetometer-multipixel" target="_blank" rel="noopener">MLX90396 · 原始数据与双像素梯度模式 ↗</a></li>
+          <li><a href="https://www.melexis.com/en/product/MLX90429/Triaxis-Mainstream-Rotary-Linear-Joystick-SFI-Position-Sensor-SPI" target="_blank" rel="noopener">MLX90429 · 位置解算与双裸片选项 ↗</a></li>
+        </ul>
+        <footer><a href="../../signal-learning-lab/start/#learning-now">← 近期学习动态</a><a href="#news">回到篇首 ↑</a></footer>
+      </section>
+    </article>
+  </div>
+</main>
+</body>
+</html>

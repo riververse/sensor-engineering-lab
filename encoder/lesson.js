@@ -101,9 +101,42 @@ $('next-period').onclick=()=>{vernier.value=mod(+vernier.value+22.5,360);drawV()
 $('v-reset').onclick=()=>{vernier.value=11.25;drawV();};drawV();
 
 const angle=$('angle-control');
+// 专题图和解算器表示同一根轴。使用首页传进来的机械角，不能将它直接当作单个电周期相位。
+// 读头图与滑杆两边都可输入，由发起端负责通知；接收端只重绘，不再转发，避免递归。
+if(window.encoderDisc)angle.value=window.encoderDisc.get();
+// 将机械角带进读头微调台。图中明暗表示两组接收器，数值条显示去直流后的有符号基波。
+const detectors=document.querySelectorAll('.optical-channels>div');
+const rays=document.querySelectorAll('[data-kind="optical"] svg path[stroke-width="3"]');
+const cells=document.querySelectorAll('[data-kind="optical"] svg rect[x="466"]');
+function sampleOptical(a,m){
+  $('local-angle').textContent=degrees(a);
+  [Math.cos(m*Math.PI*2),Math.sin(m*Math.PI*2)].forEach((v,i)=>{
+    const row=detectors[i];
+    const fill=row.querySelector('span');
+    fill.style.transform='scaleX('+v+')';
+    row.querySelector('output').textContent=(v<-.00001?'−':'+')+Math.abs(v).toFixed(2);
+    for(let j=i;j<rays.length;j+=2){
+      const level=.15+.85*(1+v)/2;
+      rays[j].style.opacity=level;
+      cells[j].style.opacity=level;
+    }
+  });
+}
+$('to-phase').addEventListener('click',event=>{
+  if(event.button||event.ctrlKey||event.shiftKey||event.altKey||event.metaKey)return;
+  phase.value=mod(Math.round(36000*tracks(+angle.value).m),36000)/100;
+  drawPair();
+});
+function microStep(direction){
+  angle.value=mod(Math.round(+angle.value*100)+direction*9,36000)/100;
+  angle.oninput();
+}
+$('reverse-opt').onclick=()=>microStep(-1);
+$('advance-opt').onclick=()=>microStep(1);
 let nError,sError;
 function drawDecode(){
   const a=+angle.value,r=tracks(a,1024,32,nError,sError);
+  sampleOptical(a,r.m);
   const {q,z,k,i,angle:t,directAngle,intermediate:u}=decode(r);
   $('angle-value').textContent=degrees(a);
   $('decode-map').innerHTML=['m','n','s'].map((id,index)=>{
@@ -114,15 +147,34 @@ function drawDecode(){
   dot(51+372*a/360,115,5,teal)+dot(51+372*t/360,137,5,amber)+text(18,159,'整圈')+text(206,159,'● 真实位置')+text(341,159,'● 三码道输出',amber);
   const d=err(t,a),dd=err(directAngle,a);
   metrics('decoded',[['双道输出',degrees(directAngle,5)],['三码道输出',degrees(t,5)],['三码道误差',degrees(d,6)]]);
+  $('diagnosis').dataset.error=String(Math.abs(d)>1e-6);
   $('diagnosis').textContent=nError===1?'双道已错 '+Math.round(Math.abs(dd)*1024/360)+' 个主道周期，分段道仍能把候选角锁回正确位置。':
     nError?'粗位置跨过半段边界，错了一段，也就是 32 个主道周期。':
     sError?'段内位置偏移导致选错一个主道周期。放大看读数，整圈图上的两点几乎对齐。':'无注入误差，两种解算都选对了主道周期。';
+  const link=$('diagnosis-next');
+  link.textContent=nError===1?'验证分段纠错 ↓':nError?'验证 11.25° 的错段 ↓':sError?'排查 0.35° 的台阶 ↓':'对照台架验证 ↓';
   $('calculation').innerHTML='<p>① 整圈粗位置 q = '+fixed(q,8)+'，段内位置 z = '+fixed(z,8)+'。</p>'+
     '<p>② 32q − z = '+fixed(32*q-z,6)+'，取整并回绕后，段号 k = '+k+'，中间位置 u = '+fixed(u,9)+'。</p>'+
     '<p>③ 1024u − m = '+fixed(1024*u-r.m,6)+'，主道序号 i = '+i+'。加上 m = '+fixed(r.m,7)+'，得到 '+degrees(t,7)+'。段号和主道序号从 0 开始。</p>';
 }
-angle.oninput=drawDecode;
+angle.oninput=()=>{window.encoderDisc?.set(+angle.value);drawDecode()};
+document.querySelector('[data-disc]').addEventListener('encoder-angle',event=>{
+  angle.value=event.detail;
+  drawDecode();
+});
 choice('errors',str=>{[nError,sError]=str.split(',').map(Number);drawDecode();},0);
+$('mns-preset').onclick=()=>{
+  angle.value=73.8;
+  window.encoderDisc?.set(73.8);
+  document.querySelector('[data-errors="0,0"]').click();
+};
+// 历史恢复时重新采用浏览器保存的机械角，校准当前解算器和剖视图。
+window.addEventListener('pageshow',()=>{
+  if(window.encoderDisc){
+    angle.value=window.encoderDisc.get();
+    drawDecode();
+  }
+});
 $('save-trace').onclick=()=>{
   const rows=['机械角度,N附加电角度,S附加电角度,M周期相位,N周期相位,S周期相位,段号,主道序号,双道机械角,三码道机械角,三码道圆周误差'];
   for(const a of [0,.02,11.25,+angle.value,180,359.98])for(const [n,s] of [[0,0],[1,0],[6.5,0],[0,6.5]]){
@@ -145,6 +197,13 @@ sections.forEach((s,i)=>{
   select.add(new Option(String(i+1).padStart(2,'0')+'　'+name,s.id));
 });
 function inset(){return nav.querySelector('label').offsetHeight?nav.offsetHeight+14:24;}
+// 浏览器打开 #mns 等片段时会叠加根元素的滚动留白与章节的外边距。
+// 让两者之和与目录点击时的停靠位置一致，避免转场结束后读数再次上下跳动。
+function alignFragmentInset(){
+  const margin=parseFloat(getComputedStyle(sections[0]).scrollMarginTop)||0;
+  document.documentElement.style.scrollPaddingTop=Math.max(0,inset()-margin)+'px';
+}
+alignFragmentInset();
 let current=-1,pending=0,timer;
 function store(){
   const s=sections[current];
@@ -196,7 +255,7 @@ document.addEventListener('click',event=>{
 select.onchange=()=>navigate(select.value);
 select.onblur=()=>{if(current>=0)select.value=sections[current].id;};
 window.addEventListener('scroll',sync,{passive:true});
-window.addEventListener('resize',sync);
+window.addEventListener('resize',()=>{alignFragmentInset();sync();});
 window.addEventListener('pagehide',store);
 window.addEventListener('pageshow',e=>{if(e.persisted)sync();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)store();});
@@ -212,11 +271,15 @@ if(target&&sections.includes(target)&&performance.getEntriesByType('navigation')
       document.querySelectorAll('article details').forEach((d,i)=>{d.open=saved.expanded?.[i]===true;});
     }
   }catch{}
-  // 浏览器首次解析片段可能晚于脚本。load 之后再确定粘性导航的高度。
-  window.addEventListener('load',()=>requestAnimationFrame(()=>{
+  // 在浏览器取得跨页快照前就让目标插图进入视口。加载完成后再校准一次，
+  // 避免原生片段定位覆盖首帧位置。历史前进、后退仍由浏览器恢复原滚动位置。
+  function alignChapter(){
+    if(location.hash!=='#'+target.id)return;
     if(block)offset=(block.getBoundingClientRect().top-target.getBoundingClientRect().top+fraction*block.offsetHeight)/target.offsetHeight;
     jump(target,offset,true);
-  }),{once:true});
+  }
+  alignChapter();
+  window.addEventListener('load',()=>requestAnimationFrame(alignChapter),{once:true});
 }
 sync();
 })();
