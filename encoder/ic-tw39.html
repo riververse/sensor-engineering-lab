@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN" data-edition="sensor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf8f1">
+<title>24 位磁编码器，能分辨多小的角度？ · 传感器工程实验室</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../signal-learning-lab/start/industry-note.css?v=20261213.1">
+<style>
+article section div{min-width:0} article section p+p{margin-top:.8em} article section ul{margin:.4em 0;padding-left:1.3em} article section li{margin:.35em 0} article section a{color:var(--tone);text-decoration:underline;text-underline-offset:.2em} code{overflow-wrap:anywhere} .limits{font-size:.9em;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><a class="river" href="../../signal-learning-lab/start/">RIVER</a><a class="brand" href="../">传感器工程实验室</a><a class="back" href="./#magnetic">← 编码器专题</a></header>
+<main>
+<div class="mast">行业前沿 / 器件与指标</div>
+<article>
+<h1>24 位磁编码器，能分辨多小的角度？</h1>
+<p class="dateline"><span>iC-Haus / Mouser</span><span>供货公告 <time datetime="2026-12-08">2026.12.08</time></span><span>核验 2026.12.14</span></p>
+<section><h2>本周变化</h2><div><p>12 月 8 日，Mouser 宣布开始供应 iC-TW39 轴端磁角度传感器。新增的是经销渠道的供货公告，不是芯片首次发布，也不代表每个地区都有库存。厂商已有公开 Rev. 7.0 产品简报，简报未标注具体发布日期。</p><p>该器件利用 TMR（隧道磁阻）检测芯片平面内的磁场方向，片上进行角度解算、数字滤波、误差校正与状态监测，输出绝对角度或增量信号。以下参数为厂商资料所列，不是本站实测。</p></div></section>
+<section><h2>分辨率与误差</h2><div><p>厂商简报列出 24 位单圈输出、约 13 位无噪声分辨率、静止角噪声 25 角秒 RMS，以及 ±0.15° INL（积分非线性）。四个数字回答的不是同一个问题。</p><ul><li>理想码宽：360° / 2²⁴ ≈ 0.00002146°。</li><li>13 位对应的整圈等分尺度：360° / 2¹³ ≈ 0.04395°，不是绝对精度保证。</li><li>25 角秒 ≈ 0.00694° RMS；约为 324 个 24 位码宽。</li><li>INL 是相对理想传递曲线的偏离，不能用输出位数代替。</li></ul><p>多出来的低位仍可能用于平滑估计，但不能把每一个码跳变都解释为真实机械运动。</p></div></section>
+<section><h2>刷新与延迟</h2><div><p>简报给出 20 ns 内部位置刷新间隔、1.5 µs 输出延迟，以及最高 10 MHz BiSS、20 MHz SPI。内部刷新间隔不等于主站完整报文周期；配置 SPI 与位置输出 BiSS 也不是同一接口。</p><p>假设纯延迟为 1.5 µs，匀速 3000 rpm 即 50 圈/s 时，位置滞后为 360 × 50 × 1.5 × 10⁻⁶ = 0.027°。若假设一帧需要 40 个时钟，则 10 MHz 下仅移位已需 4 µs；40 位是教学假设，并非该芯片的实际帧格式。还需核对锁存、握手、超时与主控调度。</p></div></section>
+<section><h2>工程验证</h2><div><p>可先用合成序列生成静止角度和已知匀速角度，加入零均值噪声及固定延迟，再量化为 24 位。比较静止标准差、正反转误差与滤波前后的时间滞后。静止 RMS 与动态误差要分别统计。</p><p>若以后获得样品，使用独立角度基准，改变气隙、速度和温度，记录位置、时间戳及状态位；对比配置后首帧与稳定运行数据。厂商的状态监测并不自动构成功能安全认证。完整数据手册、订货型号、帧配置、诊断响应和实际性能仍需进一步核实。</p><p class="limits">以上算式是独立教学计算；未接入器件或复现厂商内部算法。</p></div></section>
+<section><h2>原始资料</h2><div><ul><li><a href="https://www.mouser.in/en/newsroom/ic-haus-ic-tw39-24-bit-angle-sensor/">Mouser 供货公告（2026-12-08）↗</a></li><li><a href="https://www.ichaus.de/wp-content/uploads/TW39_factsheet_rev7.pdf">iC-Haus 产品简报 Rev. 7.0（第 1–2 页，未标日期）↗</a></li><li><a href="https://www.ichaus.de/product/iC-TW39/">iC-Haus 产品页（完整手册可能需授权）↗</a></li></ul></div></section>
+<footer><a href="./#validation">继续：编码器台架验收 →</a><a href="magnetic.html#news">关联阅读：多像素磁传感器 →</a></footer>
+</article>
+</main>
+</body>
+</html>
