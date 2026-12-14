@@ -150,3 +150,57 @@ main .ring-demo label input{flex:1;min-width:0;margin-left:6px;accent-color:#145
  main .reason-bench .answer-letter{transition:transform .22s ease}
  main .reason-bench button[aria-pressed=true] .answer-letter{transform:scale(1.08)}
 }
+/* 原理图上只添加与同一角度同步的外圈。放大、分层后隐藏机械刻度，避免刻度投在读头上。 */
+#main .engine-cover:not([data-mode=whole]) .bearing-scale{opacity:0}
+#main .engine-cover figure[data-disc]{background:radial-gradient(#1e625526 .8px,transparent 1px) center/12px 12px,radial-gradient(ellipse at center,#fffbee,#e6efe7);border-color:#bccfc3}
+#main .engine-cover .disc-readout{color:#e2f4eb;border-color:#133e37;background:linear-gradient(132deg,#103931,#14332f 70%,#14362f);box-shadow:inset 0 0 0 3px #ffffff0a}
+#main .engine-cover .scope-label{color:#c7e0d4;border-bottom:1px solid #d9fff31f;padding-bottom:6px}
+#main .engine-cover .scope-label b{color:#ffdead}
+#main .engine-cover .disc-readout .polar-reading{flex:none;width:64px;height:64px;background:none}
+#main .engine-cover .disc-readout .mini-plot svg:not(.polar-reading){background:linear-gradient(90deg,#c4ffed12 1px,transparent 1px) 0 0 / 10% 100%,linear-gradient(#c4ffed12 1px,transparent 1px) center/100% 25%}
+#main .mini-plot svg:not(.polar-reading)>path{stroke:#87ada07d}
+#main .mini-plot .signal-probe{stroke:#e2edcd}
+#main .disc-readout .mini-plot svg>g:nth-of-type(1){stroke:#88e6c5}
+#main .disc-readout .mini-plot svg>g:nth-of-type(2){stroke:#ffb56e}
+#main .disc-readout .mini-plot .signal-point{stroke:#153e32}
+#main .disc-readout .mini-plot g:nth-of-type(1) .signal-point{fill:#88e6c5}
+#main .disc-readout .mini-plot g:nth-of-type(2) .signal-point{fill:#ffb56e}
+#main .disc-readout .scope-legend span:first-child{color:#88e6c5}
+#main .disc-readout .scope-legend span+span{color:#ffb56e}
+#main .disc-readout .phase-track{--phase-color:#88e6c5!important}
+#main .disc-readout .phase-track+.phase-track{--phase-color:#ffb56e!important}
+#main .disc-readout .phase-track+.phase-track+.phase-track{--phase-color:#9fcbff!important}
+#main .disc-readout .phase-track>span{background:#caefe520}
+#main .rotate-control input[type=range]{appearance:none}
+#main .rotate-control input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#166454 var(--dial-pos,0%),#cddad1 var(--dial-pos,0%));height:4px;border-radius:3px}
+#main .rotate-control input[type=range]::-webkit-slider-thumb{appearance:none;height:18px;width:18px;margin-top:-7px;border-radius:100%;background:#ffecbe;border:5px solid #155d51;box-shadow:0 0 0 2px #fff}
+#main .rotate-control input[type=range]::-moz-range-thumb{height:10px;width:10px;background:#ffecbe;border:4px solid #155d51;border-radius:100%}
+#main .rotate-control input[type=range]::-moz-range-track{height:4px;background:#cddad1}
+#main .rotate-control input[type=range]::-moz-range-progress{height:4px;background:#166454}
+#main .case-signal b::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat}
+#main .case-signal[open] b::after{content:"";transform:rotate(135deg)}
+#main .field-example .issue-plot svg{border:1px solid #d7e3d8;background:radial-gradient(#46705a30 .7px,transparent 1px) 50% 50% / 8px 8px,#eaf1e9}
+#main .reason-options button .answer-letter{transition:background-color .18s,color .18s}
+#main .reason-options button[aria-pressed=true] .answer-letter{background:#fffced;color:#104737;border-color:#fffced}
+#main .reason-options button[data-result=retry] .answer-letter{color:#924020}
+@media(max-width:1040px){
+  #main .engine-cover .disc-readout .polar-reading{width:51px;height:51px}
+  #main .engine-cover .disc-readout .mini-plot{gap:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #main .bearing-scale{transition:opacity .29s ease}
+  #main .case-signal b::after{transition:transform .32s cubic-bezier(.28,1.42,.3,1)}
+  #main .engine-cover .make-turn svg{animation:gauge-tap .33s cubic-bezier(.24,1.35,.24,1)}
+  #main .engine-cover .make-turn[aria-pressed=true]{box-shadow:0 0 0 4px #3b987526}
+  #main .rotate-control input:active::-webkit-slider-thumb{box-shadow:0 0 0 7px #28675723}
+  #main .field-example .issue-plot svg{transition:transform .35s cubic-bezier(.24,1.25,.34,1)}
+  #main .field-example:is(:hover,:focus-visible) .issue-plot svg{transform:translateY(-3px)}
+  #main .field-example:is(:hover,:focus-visible) .issue-plot .plot-issue{animation:trace-confirm .72s ease-out}
+  #main .reason-bench button[aria-pressed=true] .answer-letter{animation:gauge-tap .32s cubic-bezier(.23,1.6,.32,1)}
+  #main .reason-bench .reason-reply:not(:empty),#main .case-signal[open] p{animation:reply-tap .3s cubic-bezier(.22,1,.36,1)}
+  #main .ring-values .ring-next{animation:ring-state .27s cubic-bezier(.22,1,.36,1)}
+  @keyframes gauge-tap{from{transform:scale(.65) rotate(-30deg)}}
+  @keyframes reply-tap{from{opacity:.3;transform:translateY(5px)}}
+  @keyframes ring-state{from{transform:translateY(4px)}}
+  @keyframes trace-confirm{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}

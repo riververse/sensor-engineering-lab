@@ -196,9 +196,54 @@
     return details;
   }
   /** 搜索结果由原检索器更新。只观察卡片容器第一层，输入词与波形拖动互不触发重绘。 */
-  let observer;
+  let observer,readoutObserver;
+  /** 机械角投影到码盘外圈；电角度用原示教器输出的同一对 X、Y 分量作相量图。
+   * 读取现有 SVG 采样点而非根据帧率积分，拖动、自动慢转和标签恢复共享同一帧。 */
+  function installMeter(root){
+    const cover=root.querySelector('.engine-cover');
+    const plate=cover?.querySelector('.rotary-plate'),plot=cover?.querySelector('.mini-plot');
+    if(!plate||!plot||!window.MutationObserver)return;
+    const points=plot.querySelectorAll('.signal-point'),slider=cover.querySelector('.rotate-control input');
+    if(!slider||points.length!==2||!plate.querySelector('.stack-guide'))return;
+    const ns='http://www.w3.org/2000/svg',repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+    if(!plate.querySelector('.bearing-scale')){
+      const scale=document.createElementNS(ns,'g');
+      scale.setAttribute('class','bearing-scale');scale.setAttribute('pointer-events','none');
+      scale.setAttribute('transform','translate(310 217) scale(1 .528)');
+      scale.innerHTML='<circle r="276" stroke="#abbdad" fill="none" stroke-width="1.4"/>'+
+        repeat(144,i=>'<path transform="rotate('+i*2.5+')" d="M0 -273v'+(i%12===0?18:i%4===0?12:6)+'" stroke="#447166" stroke-width="'+(i%12===0?2.8:1.35)+'"/>')+
+        '<circle class="bearing-arc" r="281" pathLength="360" transform="rotate(-90)" fill="none" stroke="#be5520" stroke-width="4" stroke-linecap="round"/>'+
+        '<g class="bearing-cursor"><path d="M-9 -303H9L0-283Z" fill="#b24a1d"/><circle r="5" cy="-281" fill="#f6bb70" stroke="#943710" stroke-width="2"/></g>';
+      plate.querySelector('.stack-guide').before(scale);
+      const polar=document.createElementNS(ns,'svg');
+      polar.setAttribute('aria-hidden','true');polar.setAttribute('viewBox','0 0 80 80');
+      polar.setAttribute('class','polar-reading');
+      polar.innerHTML='<g fill="none"><circle r="31" cx="40" cy="40" stroke="#67938b"/><path d="M4 40H76M40 4V76" stroke="#65918b" stroke-dasharray="2 3"/>'+
+        repeat(36,i=>'<path transform="translate(40 40) rotate('+i*10+')" d="M0 -35v'+(i%3===0?4:1.7)+'" stroke="#88aba0"/>')+
+        '<path class="polar-x" stroke="#89e5c8" stroke-width="2.2"/><path class="polar-y" stroke="#f8ad66" stroke-width="2.2"/>'+
+        '<path class="polar-radius" stroke="#fff4d2" stroke-width="1.7"/><circle class="polar-tip" r="3" fill="#fdf3d4"/></g>';
+      plot.prepend(polar);
+    }
+    const node=s=>cover.querySelector(s),radial=node('.polar-radius'),tip=node('.polar-tip');
+    const xx=node('.polar-x'),yy=node('.polar-y'),arc=node('.bearing-arc'),marker=node('.bearing-cursor');
+    function sync(){
+      const angle=Number(slider.value);
+      arc.setAttribute('stroke-dasharray',angle+' 360');
+      marker.setAttribute('transform','rotate('+angle+')');
+      const x=40+31*(29-Number(points[0].getAttribute('cy')))/21;
+      const y=40-31*(29-Number(points[1].getAttribute('cy')))/21;
+      xx.setAttribute('d','M40 40H'+x);yy.setAttribute('d','M'+x+' 40V'+y);
+      radial.setAttribute('d','M40 40L'+x+' '+y);tip.setAttribute('cx',x);tip.setAttribute('cy',y);
+      slider.style.setProperty('--dial-pos',angle/3.5999+'%');
+    }
+    sync();readoutObserver=new MutationObserver(sync);
+    readoutObserver.observe(points[0],{attributes:true,attributeFilter:['cy']});
+    readoutObserver.observe(slider,{attributes:true,attributeFilter:['aria-valuetext']});
+  }
   function illustrate(root,route,id){
     observer?.disconnect();
+    readoutObserver?.disconnect();
+    installMeter(root);
     const guide=window.SensorGuide;
     if(!guide)return;
     const cards=root.querySelector('.field-examples,.case-list');
