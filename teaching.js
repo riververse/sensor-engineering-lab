@@ -4,6 +4,7 @@
 (() => {
   'use strict';
   const cases = {
+    'stm32f103-dma-wrap-history':['第 5 帧和第 9 帧写完，指针位置相同吗？','循环缓冲区装得下 4 帧。从第 1 格开始，每写完 1 帧就前进 1 格，一圈后回到原点。把滑杆从 5 拖到 9，比较两次的箭头和格内数字。','最后的位置相同','第二次比第一次多走 1 格','5 除以 4 余 1，9 除以 4 也余 1。两次的下一写入位置都是第 2 格，但第二次已多写整整一圈。只留指针快照会漏掉这个差别。','给每帧写入递增序号，再看四个格子里的值。第一次应为 5、2、3、4，第二次为 9、6、7、8。对照序号和交接时刻，判断哪些旧帧已被覆盖。'],
     'ti-tipd120':['两次测温的误差能相互抵消吗？','用同一只标准电阻替代探头。交换两路激励电流前后，换算出的阻值分别是 100.4 Ω 和 99.8 Ω。标准值为 100 Ω。','还偏高 0.1 Ω','平均后正好 100 Ω','两次读数之和为 200.2 Ω。平均能抵消一正一负且等大的部分，这里还剩下共同偏差。','换另一只标准电阻再做一对交换实验。若偏差随阻值放大，还要查从电压换算到阻值的比例。'],
     'adi-cn0359':['电阻测准了，液体也一定准吗？','用 1 kΩ 电阻替代电极，正负半周都测出相同的阻值。换回液体后，降低激励频率，结果开始漂移。','还要检查电极界面','采集读数已经可信','电阻验证了电压和电流的换算。液体与电极的交界处还会积累电荷，激励频率会影响测出的阻抗。','恒温下用同一杯标准液扫频，记录幅值和相位。若标准电阻也跟着漂，先排查电路自身的频率响应。'],
     'st-an4073':['读数更集中，是否也更准确？','理想值为 2048 码。四次转换读到 2050、2052、2050、2052。一个码指数字输出最小的一格。','平均仍偏高 3 码','四点平均能消除偏差','平均为 2051。上下波动的部分被抵消了，四个数却都在理想值同一侧。','分别比较平均前后的中心和散布，再用已知电压核对中心。只记最大值与最小值会漏掉整体偏移。'],
@@ -102,21 +103,131 @@
     // 用题名决定顺序，重读时不随机换位。
     const choices=[correct,trap];
     if([...title].reduce((s,c)=>s+c.codePointAt(0),0)%2)choices.reverse();
-    for(const choice of choices) {
+    for(const [index,choice] of choices.entries()) {
       const button=make('button',choice);
+      const letter=make('span',index?'B':'A','answer-letter');
+      letter.setAttribute('aria-hidden','true');
+      button.prepend(letter);
       button.type='button';
       button.setAttribute('aria-pressed','false');
       button.addEventListener('click',()=>{
-        for(const option of options.children)option.setAttribute('aria-pressed',String(option===button));
+        for(const option of options.children){
+          option.setAttribute('aria-pressed',String(option===button));
+          option.removeAttribute('data-result');
+        }
         const ok=choice===correct;
+        button.dataset.result=ok?'right':'retry';
+        reply.dataset.result=button.dataset.result;
         reply.replaceChildren(make('strong',ok?'判断正确':'再想一步 · '+correct),make('span',math),
           make('strong','怎么验证'),make('span',verify));
+        if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+          reply.animate?.([{opacity:.2,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:250,easing:'ease-out'});
       });
       options.append(button);
     }
     task.append(make('div',setup),options,reply,make('small','独立教学假设 · 数值仅供推算，器件条件见正文。'));
+    if(id==='stm32f103-dma-wrap-history')task.insertBefore(ringDemo(),options);
     box.append(head,task);
     return box;
+  }
+
+  /** 根据写入帧数逐格推导缓冲区内容。角标标记下一写入位置，不用覆盖后的值倒推历史。 */
+  function ringDemo(){
+    const demo=document.createElement('div');
+    demo.className='ring-demo';
+    demo.innerHTML='<div class="ring-values"><b></b><b></b><b></b><b></b></div><label>已写入 <output></output> 帧<input aria-label="模拟连续写入帧数" type="range" min="0" max="9" value="5"></label><small>格内为帧序号，橙色三角标出下一次写入的位置。</small>';
+    const slider=demo.querySelector('input');
+    function draw(){
+      const n=Number(slider.value);
+      demo.querySelector('output').textContent=n;
+      demo.querySelectorAll('b').forEach((cell,i)=>{
+        const last=n-(n-i+3)%4;
+        cell.textContent=last>0?last:'—';
+        cell.classList.toggle('ring-next',i===n%4);
+      });
+    }
+    slider.addEventListener('input',draw);
+    draw();return demo;
+  }
+
+  // 每类故障配一幅概念图。曲线只标示典型形状，无测量刻度，避免被误用为器件波形。
+  const drawings={
+    drift:['M0 37H180','M0 38L10 37 20 39 30 36 40 35 50 35 60 33 70 34 80 30 90 27 100 27 110 24 120 25 130 21 140 18 150 18 160 15 170 12 180 11'],
+    jitter:['M0 30H180','M0 31L8 25 13 35 21 24 28 39 32 28 39 33 46 17 51 39 58 32 62 35 70 26 75 29 79 23 85 38 90 34 97 15 103 42 108 25 113 35 120 30 125 18 130 45 136 26 142 36 148 27 154 32 160 14 166 44 172 26 180 30'],
+    mixed:['M0 12H32V47H82V12H124V47H180','M0 12H32C40 39 42 41 82 47C91 16 93 15 124 12C130 43 143 45 180 47'],
+    lost:['M0 41H10V16H20V41H42V16H52V41H74V16H84V41H106V16H116V41H138V16H148V41H170V16H180','M0 41H10V16H20V41H42V16H52V41H138V16H148V41H170V16H180'],
+    slow:['M0 46H45V14H180','M0 46H45C69 46 85 36 97 27S132 14 180 14'],
+    sync:['M0 30Q22 -8 45 30T90 30T135 30T180 30','M0 49Q11 49 22 30T67 30T112 30T157 30Q168 11 180 11'],
+    protocol:['M0 41H20V16H39V41H50V16H85V41H104V16H126V41H148V16H180','M0 41H20V16H39V41H50V16H85V41H110V16H116V41H148V16H180'],
+    position:['M0 22H12V5H32V22H52V5H72V22H92V5H112V22H132V5H152V22H172V5H180','M0 52H22V35H42V52H62V35H82V52H102V35H122V52H142V35H162V52H180']
+  };
+  function trace(key){
+    const [a,b]=drawings[key]||drawings.sync;
+    return '<svg viewBox="0 0 180 60" aria-hidden="true" focusable="false"><path class="plot-ref" d="'+a+'"/><path class="plot-issue" pathLength="1" d="'+b+'"/></svg>';
+  }
+  function diagram(key){
+    const el=document.createElement('span');
+    el.className='issue-plot';
+    el.innerHTML=trace(key)+'<span>'+window.SensorGuide.topics[key]+' · 示意</span>';
+    return el;
+  }
+  const hints={
+    drift:'绿虚线代表固定输入的理想读数，橙线的中心随时间偏移。保持输入不变，记录温度和参考值，比较开机前后的均值。',
+    jitter:'橙线在绿虚线两侧摆动。固定输入，分别记下平均值与波动范围。两组平均值接近，峰峰值仍可能差很多。',
+    mixed:'绿虚线已经切换到下一路，橙线还在向新值靠近。保留通道号，比较切换后首笔读数与后续几笔。',
+    lost:'绿虚线标出预期出现的事件，橙线中间有缺口。只看末端记录，无法区分事件没发生、数据被覆盖和日志漏记。',
+    slow:'绿虚线跳变后，橙线隔了一段时间才接近新值。比较输入变化时刻、结果就绪时刻和画面刷新时刻，找出等待发生在哪里。',
+    sync:'两条曲线周期相同，波峰却没对齐。先核对两个通道实际采样的时刻，再归因于信号自身的相位差。',
+    protocol:'橙线中有一个脉冲比绿虚线窄。这里借时序差异说明异常，排查时仍需按具体协议核对帧界、标志位和有效数据。',
+    position:'绿虚线和橙实线代表两路相差四分之一周期的方波。看哪一路先翻转，再按实际接线和计数方向判断正反转。'
+  };
+  function expandPlot(key){
+    const details=document.createElement('details');
+    details.className='case-signal';
+    const summary=document.createElement('summary');
+    const graphic=diagram(key);
+    const tip=document.createElement('b');
+    tip.textContent='读图';
+    graphic.querySelector('span').append(tip);
+    summary.append(graphic);
+    const copy=document.createElement('p');
+    copy.textContent=hints[key]+' 图中未使用实测数据。';
+    details.append(summary,copy);
+    return details;
+  }
+  /** 搜索结果由原检索器更新。只观察卡片容器第一层，输入词与波形拖动互不触发重绘。 */
+  let observer;
+  function illustrate(root,route,id){
+    observer?.disconnect();
+    const guide=window.SensorGuide;
+    if(!guide)return;
+    const cards=root.querySelector('.field-examples,.case-list');
+    if(cards){
+      const decorate=()=>{
+        for(const card of cards.querySelectorAll('.field-example,.case-card')){
+          if(card.querySelector('.issue-plot'))continue;
+          const link=card.matches('a')?card:card.querySelector('h2 a');
+          const key=guide.cards.get(link?.hash.split('/')[1])?.tags[0];
+          if(!drawings[key])continue;
+          const graph=diagram(key);
+          if(card.matches('a'))card.insertBefore(graph,card.querySelector('small'));
+          else card.append(graph);
+        }
+      };
+      decorate();
+      observer=new MutationObserver(decorate);
+      observer.observe(cards,{childList:true});
+    }
+    // 在现象索引中提供形状提示，沿用原生按钮的选择状态和键盘行为。
+    for(const button of root.querySelectorAll('.case-topics button[data-topic]')){
+      const key=button.dataset.topic;
+      if(drawings[key]&&!button.querySelector('svg'))button.insertAdjacentHTML('afterbegin',trace(key));
+    }
+    if(route==='case'){
+      const head=root.querySelector('.engineering-case .page-head');
+      const key=guide.cards.get(id)?.tags[0];
+      if(head&&drawings[key])head.append(expandPlot(key));
+    }
   }
 
   /** 案例页重建正文后再挂题。只在真实内容页插入，保留手册与实验的原始结构。 */
@@ -124,11 +235,22 @@
     const root=document.querySelector('#main');
     if(!root||root.querySelector('.reason-bench'))return;
     const [route,id]=location.hash.slice(1).split('/');
+    illustrate(root,route,id);
     if(route==='scope'&&Object.hasOwn(scopes,id)){
       root.querySelector('.scope-topic')?.after(promptFor(id,scopes[id]));
     }else if(route==='case'&&Object.hasOwn(cases,id)) {
       const start=root.querySelector('.engineering-case .explanation');
-      start?.before(promptFor(id,cases[id]));
+      const exercise=promptFor(id,cases[id]);
+      start?.before(exercise);
+      // 直接进入判断题，保留原文锚点与返回路径，键盘读者可继续选择答案。
+      const practice=document.createElement('button');
+      practice.type='button';practice.className='reason-jump';practice.textContent='试做一题 ↓';
+      practice.addEventListener('click',()=>{
+        exercise.tabIndex=-1;
+        exercise.focus({preventScroll:true});
+        exercise.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      });
+      root.querySelector('.brief-actions')?.append(practice);
     }else if(route==='lesson'&&Object.hasOwn(lessons,id)){
       root.querySelector('.lab')?.after(promptFor(id,lessons[id]));
     }else if(route==='timing'){
