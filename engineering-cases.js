@@ -5678,3 +5678,120 @@ window.SensorCaseOverviews["ti-sincos-sample-skew-bidirectional"] = {
   "boundary": "TI 设计用于对照采样架构；数值是理想合成模型，未做实物验证。",
   "takeaway": "校圆只说明当前工况拟合得好；反向、变速和参考对齐另验。"
 };
+
+// Original STM32F103 circular-DMA state example; not a board measurement.
+window.SensorCases.push({
+  "id": "stm32f103-dma-wrap-history",
+  "maker": "ST",
+  "title": "HT 和 TC 都置位了，为什么还数不清 DMA 写过几圈？",
+  "subtitle": "STM32F103 · 三路 ADC 扫描、循环缓冲覆盖与丢帧判定",
+  "question": "两次快照的 CNDTR、HTIF 和 TCIF 相同，期间写过的数据就一样多吗？",
+  "summary": "用 12 个半字记录三路 ADC，比较 5 帧和 9 帧后的 DMA 快照。三项寄存器状态完全一样，缓冲却已经换了一圈。",
+  "published": "2021-02",
+  "publicationLabel": "所读手册修订",
+  "verified": "2026-12-14",
+  "revision": "STM32F103RB ADC1 / DMA1 CH1；ST RM0008 Rev 21 §13.3.3–13.4.4",
+  "evidence": "厂商参考手册及本站原创离线状态模型；没有板级时延或吞吐实测",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "仅讨论 STM32F103RB、手册所列版本和已建立的 ADC1 一次三通道顺序扫描。算例假设每次触发都完成扫描、每个转换都搬运成功、DMA 从已知起点开始、期间不清标志；未提供定时器配置。",
+  "sources": [
+    {
+      "id": "circle",
+      "label": "ST RM0008 Rev 21 · 循环模式与半传输/完成事件",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=278",
+      "date": "2021-02 手册修订；2026-12-14 核对"
+    },
+    {
+      "id": "map",
+      "label": "ST RM0008 Rev 21 · 表 78：DMA1 请求映射（ADC1 → 通道 1）",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=282",
+      "date": "2021-02 手册修订；2026-12-14 核对"
+    },
+    {
+      "id": "flags",
+      "label": "ST RM0008 Rev 21 · DMA_ISR：HTIF、TCIF 和 TEIF 为独立状态位",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=284",
+      "date": "2021-02 手册修订；2026-12-14 核对"
+    },
+    {
+      "id": "remaining",
+      "label": "ST RM0008 Rev 21 · DMA_CNDTRx 剩余传输项",
+      "url": "https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=287",
+      "date": "2021-02 手册修订；2026-12-14 核对"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / QUESTION",
+      "title": "只有两盏状态灯，不是两只计数器",
+      "paragraphs": [
+        "RM0008 将 HTIF、TCIF 定义为半传输和传输完成的标志位。循环模式会自动重装剩余项数，读出的 CNDTR 反映当前环内位置，不记录经过了几次重装。中断和回调负责通知；如果处理长期推迟，重复完成不能靠两个已置位的状态位逐次追回。"
+      ],
+      "sourceIds": [
+        "circle",
+        "flags",
+        "remaining"
+      ]
+    },
+    {
+      "label": "02 / REPLAY",
+      "title": "5 帧和 9 帧，两份快照都只看到「剩 9」",
+      "paragraphs": [
+        "假设每帧是同一触发后的三路顺序转换，A/B/C 各占一个 16 位槽。环共 12 项，每半区是两帧。从干净状态开始，不清标志且全部传输完成。写入第 5 帧后，第一半区是 [5,2]，第二半区是 [3,4]；写入第 9 帧后，第一半区是 [9,6]，第二半区是 [7,8]。两份都是 CNDTR=9、HTIF=1、TCIF=1，第一半区还分别混着两轮数据。方括号内是合成帧号，不是 ADC 替你存的元数据。"
+      ],
+      "formula": "5 × 3 = 15 项；9 × 3 = 27 项\n15 mod 12 = 27 mod 12 = 3；CNDTR = 12 − 3 = 9",
+      "sourceIds": [
+        "circle",
+        "map",
+        "remaining"
+      ]
+    },
+    {
+      "label": "03 / DEADLINE",
+      "title": "从 DMA 交出半区到下一次写回该半区",
+      "paragraphs": [
+        "用真实首个覆盖点定上限。合成例：触发间隔 100 µs，三笔 DMA 写入相对触发为 +5/+10/+15 µs。第二帧最后一笔在 115 µs 完成，第五帧第一笔在 405 µs 覆盖前半区，窗口为 290 µs。若回调到 390 µs 才到，剩下不到 15 µs，而不是从回调起再给 290 µs。必须在 405 µs 之前完成拷贝或使用；示例数值不是定时预算保证。"
+      ],
+      "formula": "前半区首个覆盖窗口 = 405 − 115 = 290 µs\n预算含中断延迟 + 任务等待 + 读取/拷贝 + 余量",
+      "sourceIds": [
+        "circle"
+      ]
+    },
+    {
+      "label": "04 / OWNERSHIP",
+      "title": "没法证明连续，就先停止交付那段数据",
+      "paragraphs": [
+        "如果只要最新数据，可以丢弃无法确认的一段并显式标记断流，再从已确认的边界获取新块；如果一帧也不能漏，就要证明最坏消费时延小于覆盖窗口，或改为更大的明确交接缓冲和可验的独立计数。不要用同一条可能合并的 IRQ 软件计数反过来证明没合并。独立触发计数本身也只证明发出过触发，不证明 ADC 接受、完成并搬走每一帧。",
+        "证据分三列：触发数、完整扫描或可识别帧数、消费端确认的块数。若窗口已失或边界不明，重建帧对应关系前不拼接 A/B/C，不因没有 TEIF 就补出一个确定的丢帧数量。"
+      ]
+    },
+    {
+      "label": "05 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。优先用隔离低压台架和可区分每帧的外部标记，手册只链接，不转载图表或代码。"
+      ],
+      "bullets": [
+        "先确认 ADC1 三通道顺序、DMA1 通道 1 请求源唯一、两侧 16 位和起始 12 项；用已知输入区分三个 rank。",
+        "同时记录独立触发参考、可识别数据、半区移交与消费者完成时刻；验证已知最慢一次也在首个覆盖前结束。",
+        "故意延迟消费者，再单独延迟中断处理。比较无损、块被覆盖和只留下重复标志的三种轨迹；都不要从回调次数反推样本数。",
+        "验收一次长暂停：系统不交付混合半区，连续性显式失效，并在确认的块边界重新开始；记录恢复条件和不可知区间。"
+      ],
+      "sourceIds": [
+        "map",
+        "flags"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["stm32f103-dma-wrap-history"] = {
+  "problem": "HT 和 TC 都置位，环内写指针也相同，中间仍可能多写一整圈。",
+  "method": "分别确认实际写入、首个覆盖时刻与块移交，不能只拼快照。",
+  "boundary": "ST 手册说明寄存器语义；离线反例未测实际 DMA 性能。",
+  "takeaway": "回调晚到不会延长缓冲区的安全读取窗口；先用最坏时序核验交接。"
+};

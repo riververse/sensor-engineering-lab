@@ -244,6 +244,11 @@
       'STM32F103RB · 正交编码器高速反向计数',
       'ST 的计数方向表依据滤波后的边沿和另一路的电平判断方向。两路滤波的确认时间不同，先后关系就可能改变。'
     ],
+    'stm32f103-dma-wrap-history': [
+      'lost mixed sync','STM32F103 ADC DMA 循环缓冲 覆盖 半区 CNDTR HTIF TCIF 丢帧',
+      'STM32F103 · 回调到了，半区却已经被 DMA 写过一圈',
+      'ST 手册说明循环重装与半满/全满标志；本站用合成序列对比相同快照下的不同写入历史。'
+    ],
     'ti-sincos-sample-skew-bidirectional': [
       'sync position drift','编码器 正余弦 正弦 余弦 椭圆 正反向 校准 静态相差 采样时差',
       'Sin/Cos · 正转校圆后，反转角度误差更大',

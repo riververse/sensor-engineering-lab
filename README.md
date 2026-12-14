@@ -386,3 +386,8 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/ti-sincos-sample-skew-bidirectional`. Tested in an ideal host model only; TI documentation describes the reference design, not these example values.
 - Run `node --test sincos-sample-skew.test.cjs` to reproduce the signed-frequency fit and held-out reversal.
+
+### STM32F103 circular DMA history (verified 2026-12-14)
+
+- Route: `#case/stm32f103-dma-wrap-history`. RM0008 Rev 21 plus a synthetic block-ownership model; no hardware reproduction.
+- Run `node f103-dma-wrap.test.cjs` for the state and overwrite-window counterexamples.
