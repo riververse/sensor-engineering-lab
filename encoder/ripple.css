@@ -1,0 +1,26 @@
+/* 以同一条零位比较两路结果。实线、虚线在小屏和色觉受限时仍能区分。 */
+.ripple-lab .experiment-buttons{margin:12px 0 14px;gap:6px}
+.ripple-lab .experiment-buttons button{padding:6px 11px}
+.rp-key,.rp-cursor{color:var(--muted);font:500 14px/1.6 var(--sans);font-variant-numeric:tabular-nums}
+.rp-key{display:flex;align-items:center;flex-wrap:wrap;gap:3px 16px}
+.rp-key span::before{content:"";display:inline-block;width:25px;border-top:3px solid #ae4c19;margin-right:6px;vertical-align:middle}
+.rp-key span+span::before{border-top:3px dashed #0b675a}
+.rp-key::after{content:"误差（转/分）";margin-left:auto}
+#rp-plot{max-width:none;display:block;cursor:crosshair;user-select:none;touch-action:pan-y pinch-zoom;fill:var(--muted);font:12px var(--mono)}
+#rp-plot:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.rp-cursor{min-height:24px;text-align:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.rp-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
+.ripple-lab label{gap:0 6px}
+.rp-controls label span{text-align:right;font:600 16px/1.5 var(--mono);color:var(--brown)}
+.ripple-lab .rp-export{background:none;border:none;padding:10px 0 0;min-height:44px;color:var(--green);font:600 15px/1.6 var(--sans)}
+.ripple-lab .rp-export:hover{text-decoration:underline}
+@media(max-width:600px){
+  .rp-key,.rp-cursor{font-size:13px}
+  .rp-key{gap:3px 10px}
+  .rp-key span::before{width:20px}
+  .rp-controls{gap:0 14px}
+  .rp-controls label{grid-template-columns:1fr;font-size:14px;margin-top:9px}
+  .rp-controls label span{text-align:left;font-size:15px}
+  .ripple-lab .experiment-buttons button{flex:1;padding:6px 3px;font-size:14px;white-space:nowrap}
+  .rp-key::after{content:"误差 · 转/分";font-size:12px}
+}

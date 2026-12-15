@@ -476,7 +476,7 @@ function render(event){
         <span class="eyeline">位置测量　 /　 光学读头</span>
         <h1 tabindex="-1">编码器工程</h1>
         <p>转动码盘，看刻线怎样变成两路电信号。再拆开三条码道，找出角度突然跳一格的原因。</p>
-        <div class="intro-actions"><button type="button" class="primary">拆解码盘 <span aria-hidden="true">↗</span></button><a class="text-link" href="encoder/#mns">试试三码道解算 ↗</a></div>
+        <div class="intro-actions"><button type="button" class="primary">拆解码盘 <span aria-hidden="true">↗</span></button><a class="text-link" href="encoder/#mns">三码道解算 ↗</a><a class="text-link" href="encoder/#ripple">匀速波动 ↗</a></div>
       </div>
       <figure data-disc></figure>`;
     root.prepend(intro);

@@ -11,13 +11,15 @@
   <link rel="stylesheet" href="../style.css?v=20261212.11">
   <link rel="stylesheet" href="../bench-journal.css?v=20261213.1">
   <link rel="stylesheet" href="../reader.css?v=20261213.2">
+  <link rel="stylesheet" href="ripple.css?v=1">
   <script defer src="model.js?v=20261212.12"></script>
   <script defer src="plate.js?v=20261213.3"></script>
+  <script defer src="ripple.js?v=1"></script>
   <script defer src="lesson.js?v=20261213.3" blocking="render"></script>
 <link rel="stylesheet" href="../teaching.css?v=day2">
 <script defer src="../teaching.js?v=day2"></script>
-<link rel="stylesheet" href="../../signal-learning-lab/start/study.css?v=day2">
-<script defer src="../../signal-learning-lab/start/study.js?v=day2"></script>
+<link rel="stylesheet" href="../../signal-learning-lab/start/study.css?v=proof1">
+<script defer src="../../signal-learning-lab/start/study.js?v=proof1"></script>
 </head>
 <body class="encoder">
 <a class="skip" href="#optical">跳到正文</a>
@@ -34,7 +36,7 @@
       <a href="../" class="eyeline">← 传感器工程　/　编码器专题</a>
       <h1>一圈里的位置</h1>
       <p>把轴停在任意位置，重新上电。读头看到的是第几条刻线？先看三种读头怎样产生信号，再用相位差找回整圈位置。</p>
-      <div class="intro-actions"><a class="primary" href="#optical">从读头开始 ↓</a><a class="text-link" href="#mns">直接试三码道解算 ↓</a></div>
+      <div class="intro-actions"><a class="primary" href="#optical">从读头开始 ↓</a><a class="text-link" href="#mns">三码道解算 ↓</a><a class="text-link" href="#ripple">匀速波动 ↓</a></div>
     </div>
     <figure data-disc></figure>
   </section>
@@ -49,6 +51,7 @@
       <a href="#vernier">双道游标</a>
       <a href="#mns">M/N/S 三码道</a>
       <a href="#validation">工程验证</a>
+      <a href="#ripple">匀速时的波动</a>
       <a href="#faults">故障与案例</a>
       <label>章节<select aria-label="选择阅读章节"></select></label>
       <a class="back-top" href="#top">回到篇首 ↑</a>
@@ -175,8 +178,45 @@
         <button class="save-trace" id="save-trace">下载教学样本表（CSV） ↓</button>
         <p class="small-print">包含理想、三组单项偏差和跨零样本，附原始相位、两级结果与圆周误差。由浏览器计算，未接入硬件。</p>
       </section>
+      <section id="ripple">
+        <span class="eyeline">08　/　测速诊断</span><h2>明明匀速转，为什么算出的速度周期性波动？</h2>
+        <p>轴以 600 转/分匀速旋转，读数却忽快忽慢。假如测到的位置在前半圈逐渐超前，后半圈又退回来，逐帧相减时就会一段多算、一段少算。整圈平均值依然可能很准。</p>
+        <div class="enc-demo ripple-lab">
+          <h3>先看一圈里，速度起伏几次</h3>
+          <div class="experiment-buttons" role="group" aria-label="分别注入测量误差">
+            <button type="button" data-ripple="offset">仅偏心</button>
+            <button type="button" data-ripple="gain">仅幅差</button>
+            <button type="button" data-ripple="both">两项叠加</button>
+          </div>
+          <div class="rp-key"><span>原始测速</span><span>校正 Y 增益后</span></div>
+          <svg id="rp-plot" tabindex="0" role="slider" aria-label="沿机械角读取速度误差，按左右方向键移动" aria-valuemin="0" aria-valuemax="359.5" aria-valuenow="0" viewBox="0 0 600 188"></svg>
+          <div class="rp-cursor" id="rp-cursor"></div>
+          <div class="rp-controls">
+            <label>偏心量 <span></span><input id="rp-e" type="range" min="0" max="100" step="5" value="50"></label>
+            <label>Y 路增益偏高 <span></span><input id="rp-g" type="range" min="0" max="5" step=".1" value="1"></label>
+            <label>每圈电周期 <span></span><input id="rp-p" type="range" min="1" max="8" step="1" value="4"></label>
+            <label>实际转速 <span></span><input id="rp-n" type="range" min="60" max="1800" step="60" value="600"></label>
+          </div>
+          <p class="result" id="rp-report" role="status"></p>
+          <p class="small-print">横轴为真实机械角，纵轴为测速值减去实际转速，纵轴量程自动调整。可沿图横拖读数。教学模拟采用半径 10 mm 的单读头圆光栅，每圈等时采样 720 帧，假设零偏已消除、两路同步且增益已知。</p>
+          <button type="button" class="rp-export" id="rp-export">下载本圈模拟数据（CSV）↓</button>
+        </div>
+        <h3>怎样把慢起伏和小波纹分开？</h3>
+        <p><b>先选「仅偏心」。</b>刻度中心偏离旋转中心，读头会交替多读和少读。默认偏心 50 微米，约为光栅半径的 0.5%。实际转速是 600 转/分时，读数在约 597 与 603 之间摆动，每圈重复一次。两条曲线重合，调整增益无法消掉这项误差。</p>
+        <p><b>再选「仅幅差」。</b>正弦路增益偏高，圆形相图被拉成椭圆。相隔半个电周期的两点反向共线，角度误差会重复。把每圈电周期数从 4 改成 2，细纹从每圈 8 次变成 4 次。把 Y 除以已知增益后，虚线回到零。</p>
+        <details class="deep-note"><summary>从角度推到速度，为什么小误差会放大？</summary>
+          <p>用弧度表示机械角 θ。偏心量 e 远小于半径 R 时，取安装相位为零，一阶模型为 <code>α = θ + (e/R) sin θ</code>。对时间求导得 <code>α′ = θ′[1 + (e/R) cos θ]</code>。当转速翻倍时，误差所占比例近似不变，转/分的摆幅却也翻倍。</p>
+          <p>令每圈有 p 个电周期，电相位 φ = pα，测得 <code>X = cos φ</code>、<code>Y = (1 + g) sin φ</code>。g 是相对增益偏差。小偏差时，<code>atan2(Y, X)</code> 展开后的电角误差约为 <code>(g/2) sin(2φ)</code>。换回机械角时要除以 p，求导时 2p 又乘回来，所以高速细纹不能只看角度峰值。</p>
+          <p>图中直接用两路读数求角。相邻帧的电角差折回 ±π 内，再除以 p 和采样间隔得到机械角速度，乘 60/(2π) 换算为转/分。为方便比较，本实验跟随转速改变采样率。实机用固定采样率时，应另查每帧电角是否已跨过半个周期。</p>
+        </details>
+        <aside class="field-note"><b>现场复核</b>同步记录参考角、两路原始值和采样时间戳。低速和高速各采多圈，按参考角叠加。每圈总在同一角度出现的慢起伏，可复测安装偏心，再重新对中比较。细纹若随增益归一化减小，可回查两路幅值。真实负载波动、正交误差和采样时差也可能产生相似曲线，仅凭频率无法定因。</aside>
+        <a class="citation" href="https://www.renishaw.com/en/the-accuracy-of-rotary-encoders--47130" target="_blank" rel="noopener">雷尼绍 · 圆光栅偏心与误差补偿，图 7、12 ↗</a>
+        <a class="citation" href="https://www.analog.com/en/resources/analog-dialogue/articles/precision-rtdc-measures-angular-position-and-velocity.html" target="_blank" rel="noopener">ADI · 旋变正余弦幅值失配，式 8–9 ↗</a>
+        <a class="citation" href="#phase">回看相图 · 怎样估计增益 →</a>
+        <a class="citation" href="../#case/ti-sincos-sample-skew-bidirectional">继续排查 · 正余弦采样不同步时，反向试验能发现什么 →</a>
+      </section>
       <section id="faults">
-        <span class="eyeline">08　/　故障定位</span><h2>如果拿到的是数字输出</h2>
+        <span class="eyeline">09　/　故障定位</span><h2>如果拿到的是数字输出</h2>
         <p>先识别接口。A/B 正交输出靠边沿累积计数，位置报文则要检查采样时刻、字段与有效位。下面三篇按公开手册推演，分别处理信号进入计数器、诊断中断和上位机回读的问题。</p>
         <div class="diagnostic-links">
           <a href="../#case/stm32f103-quadrature-filter-order">高速时方向反了<span>对比两路滤波延时 →</span></a>
