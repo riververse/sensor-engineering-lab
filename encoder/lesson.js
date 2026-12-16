@@ -82,7 +82,30 @@ function drawPair(){
     stroke(u,14,u,180,teal)+dot(u,97-71*x,7,'#67778a')+dot(u,97-71*y,5.5,amber)+dot(u,97-71*s,3.5,teal);
   metrics('pair-values',[['原始相位',degrees(raw)],['校正相位',degrees(corrected)],['原始误差',degrees(err(raw,a))]]);
   $('pair-notes').textContent='此处 Y = '+gain+' × sin(相位) + '+offset+'。先减 '+offset+'，再除以 '+gain+'。演示已知增益和偏置，实机须先估计这两个参数。';
+  // 保留足够的小数位，避免读者复制四舍五入后的数字时把极小负值误读为 360°。
+  // 在角度四舍五入后再折回一圈，与页面的两位小数口径一致。
+  $('pair-code').textContent=[
+    'from math import atan2, degrees',
+    'x, y = '+fixed(x,12)+', '+fixed(y,12),
+    'y_fixed = (y - '+offset+') / '+gain,
+    'for v in (y, y_fixed):',
+    '    angle = degrees(atan2(v, x))',
+    '    print(round(angle, 2) % 360)'
+  ].join('\n');
+  $('pair-output').textContent='按顺序输出　修正前 '+degrees(raw)+'　修正后 '+degrees(corrected);
+  $('copy-pair').textContent='复制 Python 代码';
 }
+$('copy-pair').onclick=async()=>{
+  // 复制期间即使改变参数，也不能把过期的代码标记为当前读数。
+  const code=$('pair-code').textContent;
+  try{
+    await navigator.clipboard.writeText(code);
+    if(code===$('pair-code').textContent)$('copy-pair').textContent='已复制';
+  }catch{
+    window.getSelection()?.selectAllChildren($('pair-code'));
+    $('copy-pair').textContent='代码已选中，可手动复制';
+  }
+};
 phase.oninput=drawPair;
 choice('pair',v=>{gain=v==='ideal'?1:.72;offset=v==='offset'?.14:0;pairAxes();drawPair();},2);
 
@@ -95,6 +118,9 @@ function drawV(){
     return text(12,y+23,i?'N · 15':'M · 16')+loop(count,k=>'<rect x="'+(84+k*452/count)+'" y="'+y+'" width="'+(452/count-2)+'" height="33" fill="'+(i?'#a6c9b8':teal)+'"/>');
   }).join('')+stroke(x,12,x,131,amber,3)+dot(x,12,5,amber)+text(77,152,'0°')+text(486,152,'360°');
   metrics('vernier-values',[['M 相位',degrees(m*360)],['N 相位',degrees(n*360)],['差相还原',degrees(mod(m-n)*360)]]);
+  $('vernier-math').textContent='格内角度相减，'+degrees(m*360)+' − '+degrees(n*360)+' = '+degrees((m-n)*360)+'。'+
+    (m<n?'差值为负，加回 360° 得到 '+degrees(mod(m-n)*360)+'。':'这个差值正好是轴角。')+
+    '主道每格都重复，只有两道相差整整一格时，差值才恰好转一圈。';
 }
 vernier.oninput=drawV;
 $('next-period').onclick=()=>{vernier.value=mod(+vernier.value+22.5,360);drawV();};
@@ -153,9 +179,10 @@ function drawDecode(){
     sError?'段内位置偏移导致选错一个主道周期。放大看读数，整圈图上的两点几乎对齐。':'无注入误差，两种解算都选对了主道周期。';
   const link=$('diagnosis-next');
   link.textContent=nError===1?'验证分段纠错 ↓':nError?'验证 11.25° 的错段 ↓':sError?'排查 0.35° 的台阶 ↓':'对照台架验证 ↓';
-  $('calculation').innerHTML='<p>① 整圈粗位置 q = '+fixed(q,8)+'，段内位置 z = '+fixed(z,8)+'。</p>'+
-    '<p>② 32q − z = '+fixed(32*q-z,6)+'，取整并回绕后，段号 k = '+k+'，中间位置 u = '+fixed(u,9)+'。</p>'+
-    '<p>③ 1024u − m = '+fixed(1024*u-r.m,6)+'，主道序号 i = '+i+'。加上 m = '+fixed(r.m,7)+'，得到 '+degrees(t,7)+'。段号和主道序号从 0 开始。</p>';
+  $('calculation').innerHTML='<p>① 把图中 M、N、S 的格内角度各除以 360°，得到 '+fixed(r.m,7)+'、'+fixed(r.n,7)+'、'+fixed(r.s,7)+' 格。主道减去 N 道，负数加 1，粗估已经转了 '+fixed(q,8)+' 圈。主道减去 S 道，同样处理，得到段内进度 '+fixed(z,8)+' 段。</p>'+
+    '<p>② 一圈有 32 段。将粗估值乘 32 得到 '+fixed(32*q,6)+' 段，再扣去刚才的段内进度，剩 '+fixed(32*q-z,6)+'。选最近的整数，绕满一圈从零算起，段号是 '+k+'。</p>'+
+    '<p>③ 把第 '+k+' 号段和段内进度合在一起，除以 32 得到 '+fixed(u,9)+' 圈。再乘 1024 并扣除格内进度，得到 '+fixed(1024*u-r.m,6)+'。同样取最近的整数并绕回一圈内，格号是 '+i+'。</p>'+
+    '<p>④ 每格占 360° ÷ 1024。算上未满一格的零头，('+i+' + '+fixed(r.m,7)+') × 360° ÷ 1024 ≈ <b>'+degrees(t,7)+'</b>。段号和格号都从 0 开始。</p>';
 }
 angle.oninput=()=>{window.encoderDisc?.set(+angle.value);drawDecode()};
 document.querySelector('[data-disc]').addEventListener('encoder-angle',event=>{

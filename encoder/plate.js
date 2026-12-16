@@ -150,7 +150,7 @@
       </g>`;
     }).join('');
     return `<div class="signal-output">
-      <div class="scope-label"><span>M 道 · 归一化信号</span><span>电角度 <b class="electrical"></b></span></div>
+      <div class="scope-label"><span>主刻度 · 两路读数</span><span>格内角度 <b class="electrical"></b></span></div>
       <div class="mini-plot">
         <svg aria-hidden="true" viewBox="0 0 340 58">
           <path d="M0 29H340M68 3V55M143 3V55M218 3V55" stroke="#c4cdbd" stroke-dasharray="3 4" fill="none"/>
@@ -160,7 +160,7 @@
       </div>
     </div>
     <div class="flatten-output">
-      <div class="scope-label"><span>码道相位</span><span>每圈周期数</span></div>
+      <div class="scope-label"><span>每条码道走到了格内哪里</span><span>每圈格数</span></div>
       ${channels.map((name,i)=>`<div class="phase-track" style="--phase-color:${colors[i]}">
         <b>${name.toUpperCase()}</b><span><i></i></span><em>${[1024,1023,992][i]}</em>
       </div>`).join('')}
@@ -198,6 +198,12 @@
     const detail=document.createElement('div');
     detail.className='disc-readout';
     detail.innerHTML=readouts();
+    // 两个机械角使用同一个模型。选到同相位时，保留整圈位置和格内位置的对照。
+    detail.insertAdjacentHTML('beforeend',`
+      <div class="disc-compare">
+        <div><button type="button" data-pose="0">起点 0°</button><button type="button" data-pose="90">转到 90°</button></div>
+        <p class="disc-proof"></p>
+      </div>`);
     cover.append(detail);
     box.innerHTML=engraving()+controls();
     const find=sel=>cover.querySelector(sel),all=sel=>[...cover.querySelectorAll(sel)];
@@ -206,6 +212,7 @@
     const probe=find('.signal-probe'),points=all('.signal-point'),voltages=all('.scope-legend b');
     const slit=find('.opt-slits'),lights=all('.opt-light'),flare=find('.focal'),phaseOut=find('.electrical');
     const toggles=all('.view-buttons button'),spin=find('.make-turn');
+    const poses=all('[data-pose]'),proof=find('.disc-proof');
     const abort=new AbortController(),options={signal:abort.signal};
     const enter=!reduced.matches&&stored===null&&!inArticle;
     let mode='whole',copyIn,drag,raf=0,last=0,rotating=false,visible=false,elapsed=0,launch=enter;
@@ -218,6 +225,14 @@
       out.textContent=fmt(angle);
       slider.setAttribute('aria-valuetext',out.textContent);
       phaseOut.textContent=fmt(r.m*360);
+      const pose=angle===0||angle===90;
+      poses.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.pose===angle)));
+      const tip=mode==='split' ?
+        (pose ? (angle===0?'三条码道都在格子起点。试着转到 90°。':'M 刚走完 256 格，N 走了 255.75 格。只看格内，M 在起点，N 在四分之三处，这样就能与 0° 区分。') :
+          'M、N、S 是三圈不同疏密的刻纹。彩条只表示在当前这一格里走了多少，看右边的总格数就能理解为什么它们不同时归零。') :
+        (pose ? (angle===0?'起点是 X = 1、Y = 0。现在转到 90°，猜猜它们会不会变。':'一圈有 1024 格，四分之一圈恰好走完 256 格。每格都从 X = 1、Y = 0 开始。点「分层码道」看第二圈刻纹怎样区分两个位置。') :
+          '机械角看轴实际转了多少。读头每扫过一格，两路信号 X、Y 就重复一次，格内角度也从 0° 重新开始。');
+      if(proof.textContent!==tip)proof.textContent=tip;
       channels.forEach((name,i)=>{
         phaseNumbers[i].textContent=fmt(r[name]*360);
         bars[i].style.transform='scaleX('+r[name]+')';
@@ -287,8 +302,8 @@
         '三条码道沿轴向分离，依次标出 M、N、S 电角度。实际码道分布在同一盘面。'
       ][index]);
       desc.textContent=[original,
-        '两处探测位置相隔四分之一栅距。横拖看光强变化，X、Y 已去掉直流。',
-        '三条码道在同一盘面。转动轴，观察主码道与游标道的相位差。'
+        '读头像两只眼睛，错开四分之一格看光。两路亮度都先减去中间值，再除以各自的变化幅度，得到 −1 到 1 之间的 X、Y。负号表示比中间值暗。',
+        '把盘面上的三圈刻纹分开看，每圈叫一条码道。主道 M 有 1024 格，旁边的 N 少一格。试着在 0° 和 90° 之间切换，看哪一条能分清这两个位置。'
       ][index];
       if(!inArticle){
         primary.innerHTML=['拆解码盘 <span aria-hidden="true">↗</span>','读懂光栅 <span aria-hidden="true">→</span>','放大读头 <span aria-hidden="true">→</span>'][index];
@@ -296,12 +311,14 @@
         // 离开前的放大图或三条码道。直接打开新首页则从整机视图开始。
         if(!initial)try{history.replaceState({...history.state,discMode:mode},'')}catch{}
       }
+      if(!initial)paint();
     }
     if(!inArticle)primary.onclick=()=>{
       if(mode==='light'){remember();location.assign('encoder/#optical');return}
       stop();setMode(mode==='whole'?'split':'light');
     };
     toggles.forEach(b=>b.onclick=()=>{stop();setMode(b.dataset.mode)});
+    poses.forEach(b=>b.onclick=()=>{stop();slider.value=b.dataset.pose;edit()});
     spin.onclick=()=>{launch=false;rotate(!rotating);edit()};
     slider.onpointerdown=stop;
     slider.oninput=()=>{stop();edit()};

@@ -323,6 +323,8 @@
         node('span',issue.join(' · ')||row.item.title));
     }
     head.append(sceneLine);
+    const firstRead=window.SensorFirstRead?.cases[row.item.id];
+    if(firstRead)head.append(node('p','教学举例　'+firstRead,'sensor-intro'));
     brief.after(context);
     // 入门案例保留原始台架结论，另加一段读者可直接理解的推理和相应的教学演示。
     // 厂商使用的转换器与本站教学模型不同，不能将演示读数当成厂商条件的复现。
@@ -765,6 +767,31 @@
     lab.addEventListener('input',syncPresets);
     syncPresets();
     const id=route.split('/')[1];
+    const example=window.SensorFirstRead?.lessons[id];
+    if(example){
+      const intro=root.querySelector('.page-head .lede');
+      intro.textContent=example.start;
+      const section=node('section','','explanation');
+      const reading=node('div','','reading sensor-calc');
+      const pre=node('pre','');
+      pre.append(node('code',example.code));
+      const copy=node('button','复制 Python 代码','sensor-copy');
+      copy.type='button';
+      copy.onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(example.code);
+          copy.textContent='已复制';
+        }catch{
+          window.getSelection()?.selectAllChildren(pre);
+          copy.textContent='代码已选中，可手动复制';
+        }
+      };
+      reading.append(node('h2','用 Python 核对一组读数'),node('p',example.question),pre,
+        node('output','示例输出\n'+example.result),copy,node('p',example.reason),
+        node('p','这是固定条件下的教学算例。可复制到 Python 3 里运行，调节面板只改变上方图表。','sensor-caption'));
+      section.append(node('span','跟着算','section-label'),reading);
+      root.querySelector('.model-note').before(section);
+    }
     if(extras[id])root.querySelector('.goal').after(topicExtras(id));
     const list=root.querySelector('.case-related .road-tags');
     if(!list||list.children.length<=3)return;

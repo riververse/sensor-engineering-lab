@@ -475,7 +475,7 @@ function render(event){
       <div class="intro-copy">
         <span class="eyeline">位置测量　 /　 光学读头</span>
         <h1 tabindex="-1">编码器工程</h1>
-        <p>转动码盘，看刻线怎样变成两路电信号。再拆开三条码道，找出角度突然跳一格的原因。</p>
+        <p>电机断电后被拧了四分之一圈，重新开机，怎样知道轴停在哪儿？编码器用随轴转动的刻度盘和固定的读头测角度。试试下方的 0° 和 90°，两路读数竟然一样。</p>
         <div class="intro-actions"><button type="button" class="primary">拆解码盘 <span aria-hidden="true">↗</span></button><a class="text-link" href="encoder/#mns">三码道解算 ↗</a><a class="text-link" href="encoder/#ripple">匀速波动 ↗</a></div>
       </div>
       <figure data-disc></figure>`;

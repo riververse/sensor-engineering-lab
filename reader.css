@@ -306,3 +306,29 @@ html:has(body.encoder){scroll-behavior:auto}
 @media(prefers-reduced-motion:reduce){
  ::view-transition-group(*),::view-transition-new(*),::view-transition-old(*){animation:none!important}
 }
+
+/* 开场对照沿用现有码盘的模型。读数变化不挤占光路图，也不覆盖交互控件。 */
+.disc-compare {grid-area:2/1;min-width:0;padding-top:9px}
+.disc-compare div {display:flex;gap:9px}
+.disc-compare button {min-height:44px;padding:7px 14px;color:var(--green);background:none;border:1px solid var(--line);border-radius:5px;font-size:15px;cursor:pointer}
+.disc-compare button[aria-pressed=true] {background:var(--green);color:#fff}
+.disc-compare .disc-proof,.sensor-intro {color:#2c4943;font:400 15px/1.8 var(--sans);margin:9px 0 0;text-wrap:pretty}
+.disc-compare .disc-proof {min-height:5.4em}
+#main .disc-compare .disc-proof {color:#e2f4eb}
+#main .disc-compare button {color:#e2f4eb;border-color:#8cbcaf}
+#main .disc-compare button[aria-pressed=true] {background:#bdf2dc;color:#123d35;border-color:#bdf2dc}
+#main .disc-compare button:focus-visible {outline:3px solid #ffb56e;outline-offset:2px}
+.sensor-intro {font-size:16px;max-width:48em;margin-top:12px}
+.sensor-calc {min-width:0}
+.sensor-calc pre {margin:14px 0 0;background:#153e36;border-radius:6px 6px 0 0;overflow:auto;padding:13px 16px}
+.sensor-calc pre code,.encoder article .sensor-calc pre code {display:block;padding:0;background:none;white-space:pre;font:500 15px/1.75 var(--mono);color:#f4f6e6}
+.sensor-calc output {display:block;background:#eaf0e7;color:#183d35;font:550 15px/1.75 var(--mono);white-space:pre-line;margin-bottom:14px;padding:13px 16px;border-radius:0 0 6px 6px}
+.sensor-calc .sensor-caption {color:var(--muted);font-size:14px}
+.sensor-copy {color:var(--green);border:1px solid var(--line);border-radius:5px;min-height:44px;background:none;cursor:pointer;padding:6px 13px;margin-bottom:12px;font-size:15px}
+.sensor-copy:hover {background:#eef3eb}
+#decoder .diagnosis-next {margin-bottom:18px}
+@media(max-width:620px) {
+ .sensor-calc pre {padding:12px 10px}
+ .sensor-calc pre code,.encoder article .sensor-calc pre code {font-size:13px}
+ .disc-compare .disc-proof {min-height:0}
+}

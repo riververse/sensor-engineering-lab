@@ -3,13 +3,20 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const ctx={window:{}};
-for(const file of ['engineering-cases.js','case-fieldguide.js']){
+for(const file of ['engineering-cases.js','case-fieldguide.js','first-read.js']){
   vm.runInNewContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
 }
 const {SensorGuide:{cards,topics},SensorCases}=ctx.window;
+const {lessons,cases}=ctx.window.SensorFirstRead;
+for(const id of ['driver','adc','reference','error','calibration','debug']){
+  const example=lessons[id];
+  assert.ok(example.start&&example.question&&example.code.includes('print(')&&example.result&&example.reason,id);
+}
+assert.equal(new Set(Object.values(cases)).size,SensorCases.length,'每篇都应有自己的教学例子');
 assert.equal(cards.size,SensorCases.length);
 const seen=new Set(),bench=[];
 for(const item of SensorCases){
+  assert.ok(cases[item.id],item.id+' 缺少入门举例');
   const {tags,scene,source,kind,overview}=cards.get(item.id);
   assert.ok(overview&&tags.length&&source.length>15&&scene.includes(' · '),item.id);
   assert.notEqual(kind,'资料核对',item.id+' 缺少场景与证据分类');
