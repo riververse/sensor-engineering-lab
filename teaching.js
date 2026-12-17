@@ -272,6 +272,8 @@
       const head=root.querySelector('.engineering-case .page-head');
       const key=guide.cards.get(id)?.tags[0];
       if(head&&drawings[key])head.append(expandPlot(key));
+      // 分镜和导读使用同一套教学假设，紧挨着读。下面的厂商资料保留原有条件。
+      if(head)window.SensorReplay?.(head,id);
     }
   }
 
