@@ -391,3 +391,5 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 
 - Route: `#case/stm32f103-dma-wrap-history`. RM0008 Rev 21 plus a synthetic block-ownership model; no hardware reproduction.
 - Run `node f103-dma-wrap.test.cjs` for the state and overwrite-window counterexamples.
+
+- [STM32G431 双采：保留前笔还是后笔？](#case/stm32g431-adc-keep-first-or-second)：分别核对两条勘误与三路扫描的转换预算；无板级实测。

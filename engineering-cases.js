@@ -5795,3 +5795,125 @@ window.SensorCaseOverviews["stm32f103-dma-wrap-history"] = {
   "boundary": "ST 手册说明寄存器语义；离线反例未测实际 DMA 性能。",
   "takeaway": "回调晚到不会延长缓冲区的安全读取窗口；先用最坏时序核验交接。"
 };
+
+// Original timing illustration from public ST documentation; not board data.
+window.SensorCases.push({
+  "id": "stm32g431-adc-keep-first-or-second",
+  "maker": "ST",
+  "title": "STM32G431 双采：该留第一笔，还是第二笔？",
+  "subtitle": "三路顺序扫描 · 两条 ADC 勘误的条件和时间账",
+  "question": "同一个输入连续转两次时，为什么手册有两种相反的保留规则？",
+  "summary": "先查芯片版本，再分清是切换输入干扰当前转换，还是 ADC 长时间空闲后的首笔异常。最后把多出的转换计入扫描预算。",
+  "published": "2026-11",
+  "publicationLabel": "所读勘误修订",
+  "verified": "2026-12-20",
+  "revision": "STM32G431xx / G441xx；ES0431 Rev 10 表 2/3、§2.5.8–2.5.9；AN5346 §3",
+  "evidence": "厂商勘误和应用笔记；本站原创离线时序模型，非板级采样",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "先通过 DBGMCU_IDCODE.REV_ID 和表 2 核对硅片版本。只分析单个 ADC 的三通道顺序扫描；无实物、无可直接套用的配置。",
+  "sources": [
+    {
+      "id": "scope",
+      "label": "ES0431 Rev 10 · 表 2/3：芯片修订和影响范围",
+      "url": "https://www.st.com/resource/en/errata_sheet/es0431-stm32g431xx441xx-device-errata-stmicroelectronics.pdf#page=3",
+      "date": "2026-11；2026-12-20 核对"
+    },
+    {
+      "id": "rules",
+      "label": "ES0431 Rev 10 · §2.5.8 和 §2.5.9",
+      "url": "https://www.st.com/resource/en/errata_sheet/es0431-stm32g431xx441xx-device-errata-stmicroelectronics.pdf",
+      "date": "2026-11；2026-12-20 核对"
+    },
+    {
+      "id": "scan",
+      "label": "AN5346 · §3 双采的时序和通道切换",
+      "url": "https://www.st.com/content/st_com/en/technical-documents/an5346-stm32g4-adc-use-tips-and-recommendations-stmicroelectronics_asset/chunk-002-topic-an5346-adc-errata-limitation.html",
+      "date": "2019-10；2026-12-20 核对"
+    },
+    {
+      "id": "timing",
+      "label": "DS12589 Rev 6 · ADC 总转换时间口径",
+      "url": "https://www.st.com/resource/en/datasheet/stm32g431cb.pdf#page=119",
+      "date": "Rev 6；2026-12-20 核对"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / SCOPE",
+      "title": "两条规则处理的不是同一件事",
+      "paragraphs": [
+        "表 3 中，§2.5.8 的通道切换干扰仅对应 Z 版本（REV_ID 0x2001），且标为部分规避。§2.5.9 的长空闲问题对应 Z、Y 和 X。两条都适用时，不要任选其一当通用规则。"
+      ],
+      "sourceIds": [
+        "scope",
+        "rules"
+      ]
+    },
+    {
+      "label": "02 / SWITCH",
+      "title": "切换输入会影响当前正在转换的那笔",
+      "paragraphs": [
+        "在这条勘误的扫描规避方案中，把同一输入排成连续两笔，例如 A、A、B、B、C、C。第一笔后仍留在 A；第二笔逐次逼近过程中切向 B，因此按 §2.5.8 对每对留前舍后。不是 B 到来的第一笔天然坏。",
+        "AN5346 的时序解释支持这一判断；多 ADC 重叠是另一个检查项，不能拿这个排序当作并发正确性证明。"
+      ],
+      "sourceIds": [
+        "rules",
+        "scan"
+      ]
+    },
+    {
+      "label": "03 / IDLE",
+      "title": "长时间没转，受影响的是回来后的第一笔",
+      "paragraphs": [
+        "§2.5.9 的起算点是上一次转换或 ADC 校准。间隔超过 1 ms 后第一笔可能错误；该条建议连续转换两次、留后舍前。没有超过门槛不表示其他误差不存在。",
+        "若 Z 版本长空闲后立即扫描，A 对的第一笔可能受空闲影响，第二笔又可能受切换影响。不要用单条规避规则推断哪笔一定可靠；这份勘误没给出两条叠加的保证。"
+      ],
+      "sourceIds": [
+        "scope",
+        "rules"
+      ]
+    },
+    {
+      "label": "04 / BUDGET",
+      "title": "三路改成每路两笔，5 µs 帧先算不过",
+      "paragraphs": [
+        "合成条件：20 MHz ADC 时钟、12 位、每笔采样 6.5 周期、逐次逼近 12.5 周期。普通三笔需要 2.85 µs；排成六笔需要 5.70 µs。5.00 µs 的帧在这个模型里已经差 0.70 µs。",
+        "这只是转换时间下限，不含外部触发进入延迟、数据搬运和输入建立余量。没有假设丢掉的结果会省去转换时间，也没有给出可直接替换的时钟选项。"
+      ],
+      "sourceIds": [
+        "timing"
+      ],
+      "formula": "Tslot=(6.5+12.5)/20 MHz=0.95 µs；T3=2.85 µs；T6=5.70 µs > 5.00 µs"
+    },
+    {
+      "label": "05 / BENCH",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。用可辨认的低压输入和独立触发标记分开核对两条勘误。"
+      ],
+      "sourceIds": [
+        "scope",
+        "rules",
+        "scan",
+        "timing"
+      ],
+      "bullets": [
+        "记下实际芯片版本、ADC 时钟、采样档位及真实 rank 顺序，确定两条勘误各自是否适用。",
+        "连续扫描时捕获每个 rank 的原始值和时刻，分别观察留前和留后，不先在软件里滤掉失败样本。",
+        "隔离长空闲再启动，同一输入连取两笔；把两条条件同时出现的组另列，不从单条对照外推。",
+        "量实际帧间隔和首末转换时刻；只有能证明余量与每笔身份时，才把有效样本交给上层。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["stm32g431-adc-keep-first-or-second"] = {
+  "problem": "两条勘误的触发条件不同，双采却要求相反的保留位。",
+  "method": "先核版本，再分开试切通道与长空闲，最后核算六笔扫描窗口。",
+  "boundary": "厂商文档加离线计算，没有实物结果或组合规避保证。",
+  "takeaway": "丢弃一笔不会省掉那笔的转换时间；排进扫描序列的每一笔都要计入帧预算。"
+};

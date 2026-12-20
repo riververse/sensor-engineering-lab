@@ -244,6 +244,12 @@
       'STM32F103RB · 正交编码器高速反向计数',
       'ST 的计数方向表依据滤波后的边沿和另一路的电平判断方向。两路滤波的确认时间不同，先后关系就可能改变。'
     ],
+    'stm32g431-adc-keep-first-or-second': [
+  "sync mixed drift",
+  "STM32G431 G441 ADC ES0431 双采 保留第一笔 保留第二笔 1 ms rank",
+  "STM32G431 · 通道切换和长空闲的两种首笔判断",
+  "原厂勘误给出独立规避条件，本站算例仅核对转换时间。"
+],
     'stm32f103-dma-wrap-history': [
       'lost mixed sync','STM32F103 ADC DMA 循环缓冲 覆盖 半区 CNDTR HTIF TCIF 丢帧',
       'STM32F103 · 回调到了，半区却已经被 DMA 写过一圈',
