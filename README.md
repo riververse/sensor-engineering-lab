@@ -393,3 +393,5 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 - Run `node f103-dma-wrap.test.cjs` for the state and overwrite-window counterexamples.
 
 - [STM32G431 双采：保留前笔还是后笔？](#case/stm32g431-adc-keep-first-or-second)：分别核对两条勘误与三路扫描的转换预算；无板级实测。
+
+- [STM32G431 双 ADC 触发与转换重叠](#case/stm32g431-dual-adc-overlap)：核对完整时间窗、模式和分频，含跨周期反例，无板级实测。

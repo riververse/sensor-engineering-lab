@@ -244,6 +244,7 @@
       'STM32F103RB · 正交编码器高速反向计数',
       'ST 的计数方向表依据滤波后的边沿和另一路的电平判断方向。两路滤波的确认时间不同，先后关系就可能改变。'
     ],
+    'stm32g431-dual-adc-overlap': ['sync mixed drift','STM32G431 G441 双 ADC 并发 转换重叠 同步异步 分频 触发','STM32G431 · 双 ADC 错开触发','原厂勘误与纸面时间窗，不是板级波形。'],
     'stm32g431-adc-keep-first-or-second': [
   "sync mixed drift",
   "STM32G431 G441 ADC ES0431 双采 保留第一笔 保留第二笔 1 ms rank",

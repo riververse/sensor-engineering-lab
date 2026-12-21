@@ -5917,3 +5917,109 @@ window.SensorCaseOverviews["stm32g431-adc-keep-first-or-second"] = {
   "boundary": "厂商文档加离线计算，没有实物结果或组合规避保证。",
   "takeaway": "丢弃一笔不会省掉那笔的转换时间；排进扫描序列的每一笔都要计入帧预算。"
 };
+
+// Original ADC interval calculation; no hardware measurements.
+window.SensorCases.push({
+  "id": "stm32g431-dual-adc-overlap",
+  "maker": "ST",
+  "title": "STM32G431 双 ADC 错开触发，为什么转换仍会重叠？",
+  "subtitle": "ADC1 / ADC2 · 看完整转换窗口，再核触发时钟",
+  "question": "两路触发相差 100 ns，能否依此判定没有并发转换？",
+  "summary": "触发错开不等于转换互斥。先把采样和逐次逼近都画进窗口，再按器件勘误检查允许并发的模式与分频。",
+  "published": "2026-11-02",
+  "publicationLabel": "所读勘误修订",
+  "verified": "2026-12-21",
+  "revision": "STM32G431xx / STM32G441xx；ES0431 Rev 10 表 2/3、§2.5.11",
+  "evidence": "厂商勘误与原创离线算例；没有板上波形",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "先验证硅片版本。理想教学模型，时间以转换开始为准，假设触发到开始的延迟相等且不抖动；不提供寄存器初始化或完整板级结论。",
+  "sources": [
+    {
+      "id": "scope",
+      "label": "ES0431 Rev 10 · 表 2/3：硅片版本和适用范围",
+      "url": "https://www.st.com/resource/en/errata_sheet/es0431-stm32g431xx441xx-device-errata-stmicroelectronics.pdf#page=3",
+      "date": "2026-11-02；2026-12-21 核对"
+    },
+    {
+      "id": "rule",
+      "label": "ES0431 Rev 10 · §2.5.11：并发转换限制",
+      "url": "https://www.st.com/resource/en/errata_sheet/es0431-stm32g431xx441xx-device-errata-stmicroelectronics.pdf#page=15",
+      "date": "2026-11-02；2026-12-21 核对"
+    },
+    {
+      "id": "timing",
+      "label": "DS12589 Rev 6 · ADC 转换时间定义",
+      "url": "https://www.st.com/resource/en/datasheet/stm32g431cb.pdf#page=119",
+      "date": "Rev 6；2026-12-21 核对"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / SCOPE",
+      "title": "两条触发线不等于两个独立的转换窗口",
+      "paragraphs": [
+        "ES0431 Rev 10 表 3 把 §2.5.11 列为 Z、Y、X 均适用。此处的转换包含采样和逐次逼近（SAR）；任一部分与另一个 ADC 的转换部分相撞，都算时间重叠。该条不保证每次重叠都会出现错误。"
+      ],
+      "sourceIds": [
+        "scope",
+        "rule"
+      ]
+    },
+    {
+      "label": "02 / WINDOW",
+      "title": "先画两个完整窗口",
+      "paragraphs": [
+        "假设同步 ADC 时钟为 80 MHz ÷ 4 = 20 MHz。12 位时，用 6.5 个 ADC 周期采样、12.5 个周期逐次逼近，单笔共 19 周期，即 950 ns。A 在 0 ns 开始，B 在 100 ns 开始，窗口分别为 [0, 950) 和 [100, 1 050) ns。",
+        "实物要另外算触发同步延迟及抖动；这两个开始时刻不是从 CCR 配置直接推出来的。"
+      ],
+      "sourceIds": [
+        "rule",
+        "timing"
+      ],
+      "formula": "Tconv = (6.5 + 12.5) × 50 ns = 950 ns；重叠 = 950 − 100 = 850 ns"
+    },
+    {
+      "label": "03 / OPTIONS",
+      "title": "把“错开”与“允许重叠”分开检查",
+      "paragraphs": [
+        "方案一：用硬件或软件顺序调度保证转换不重叠。在本模型把 B 移到 1 000 ns，只有 50 ns 间隔，实物需按转换时间上界、触发延迟差和抖动留余量；下一轮也要查跨周期重叠。",
+        "方案二：ADC1 与 ADC2 采用普通模式，或非交替触发的双 ADC 模式。按该条，异步 ADC 时钟要求不分频；同步 ADC 分频为 2 或 4 时，硬件触发源时钟预分频分别要是 2 或 4 的整数倍。查的是分频，不是触发间隔或 ARR。"
+      ],
+      "sourceIds": [
+        "rule"
+      ]
+    },
+    {
+      "label": "04 / COUNTEREXAMPLE",
+      "title": "触发源 ÷4 只解决这里的一项条件",
+      "paragraphs": [
+        "例中同步 ADC ÷4：若硬件触发源时钟预分频 ÷2，则未满足 §2.5.11 针对该条件的并发规避；改为 ÷4 只说明满足此处的分频关系，不证明触发路径、启动顺序、采样建立时间或其他勘误都正确。",
+        "同时记录 ADC 实际时钟、触发源时钟和各自分频，不能用总线频率或两路不同的触发时刻代替这些证据。"
+      ],
+      "sourceIds": [
+        "rule"
+      ]
+    },
+    {
+      "label": "05 / VERIFY",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。记录硅片版本和工作模式，先用稳定输入做不重叠基线，再按已核实的合法并发模式对照。用实际触发与独立时序证据核对整个链路：转换完成标记用于核实对应关系，ISR / DMA 回调本身不等于模拟采样结束。固定输入、采样率与采样档位，比较分组偏差和离散度。",
+        "练习：如果下一轮 A 在 1 200 ns 开始，而 B 在 1 000 ns 开始，这一轮 A 与 B 不撞，下轮 A 会撞吗？会，B 到 1 950 ns 才结束，重叠 750 ns。"
+      ],
+      "sourceIds": ["rule"],
+      "bullets": ["抄下芯片修订、采样档位和触发/ADC 分频。", "确认哪个边沿是开始请求，哪个标记反映转换完成。", "用同一稳定输入比较不重叠基线与允许并发的方案。", "记录最短间隔与跨周期情形；没有独立时间证据就不判定无重叠。"]
+    }
+  ]
+});
+window.SensorCaseOverviews["stm32g431-dual-adc-overlap"] = {
+  "problem": "触发前后分离，却有 850 ns 的转换重叠。",
+  "method": "画完整转换窗，再选择真正不重叠或核准并发模式与分频。",
+  "boundary": "厂商勘误加理想时间模型，没有板测，不是可直接套用配置。",
+  "takeaway": "分开触发、无转换重叠、合规并发，是三个不同判断。"
+};
