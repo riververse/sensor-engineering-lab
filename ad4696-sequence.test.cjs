@@ -26,5 +26,5 @@ const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8'),source=read('engineering-c
 eq(crypto.createHash('sha256').update(source.split(marker)[0]).digest('hex'),'1212e98aa15ddaf6f26391badf82e468021649932cb5781c5b09e0c6f2d86ebc');
 const ctx={window:{}};vm.runInNewContext(source,ctx);const all=ctx.window.SensorCases,c=all.find(x=>x.id==='adi-ad4696-osr-sequence-budget');eq(all.length,52);eq(new Set(all.map(x=>x.id)).size,52);eq(Object.keys(ctx.window.SensorCaseOverviews).length,52);eq(c.id,'adi-ad4696-osr-sequence-budget');eq(c.verified,'2026-11-16');eq(c.published,'2023-04');eq(c.status,'待学习');eq(c.reproduction,'未本站实物复现');eq(c.blocks.length,7);
 for(const term of ['42 μs','23.81','10、34','45.45','55.56','5，C = 25','尚未执行','非 autocycle','等权时间中心','未下载运行候选工程','不是 SDO','高阻和外部上拉'])ok(JSON.stringify(c).includes(term),term);
-for(const s of c.sources)eq(new URL(s.url).hostname,'www.analog.com');ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));ok(read('README.md').includes('#case/'+c.id));
+for(const s of c.sources)eq(new URL(s.url).hostname,'www.analog.com');ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));ok(read('README.md').includes('#case/'+c.id));
 console.log(n+' AD4696 schedule, independent oracle, wraparound, invalid-input and exact-preservation assertions passed.');

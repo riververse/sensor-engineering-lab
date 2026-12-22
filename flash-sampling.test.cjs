@@ -68,5 +68,5 @@ const prose=JSON.stringify(c);for(const term of ['75 μs','50 μs','10 ms','11 m
 for(const s of c.sources)ok(['onlinedocs.microchip.com','ww1.microchip.com','github.com'].includes(new URL(s.url).hostname));
 const normalized=read('app.js').replace('Raspberry Pi、Microchip、RLS、Renishaw、Baumer 的','Raspberry Pi 的');eq(hash(normalized),'98cf80f0fd5bb61c578ba516471dda9ecb69c2b8152b9006e7ce57f895b1f1ed','renderer only adds manufacturer text');
 for(const [f,h] of [['style.css','b4fb4285d8055a638ad9997fc1a15ccf59b19a03353366cd947182ff693f5917'],['models.js','61aeeaa1ceface1d6eac26594e34e791503dec2b3d126e7514f98df20c0546e5'],['content.js','b515149000b53e48a593c74df58a7a34d563b48f6c878c99a73ad615e9cdcf40'],['mcu-timing.js','75b49417d443c63eb78804e2689b29c2b3329fed617896bb89f547c91e431416']])eq(hash(read(f)),h,f+' unchanged');
-ok(read('index.html').includes('五十二篇'));ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));ok(read('README.md').includes('#case/'+c.id));
+ok(read('index.html').includes('五十二篇'));ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));ok(read('README.md').includes('#case/'+c.id));
 console.log(checks+' original flash-slot, block, packing, rejection and legacy-preservation checks passed; no firmware or hardware executed.');

@@ -138,5 +138,5 @@ for(const term of ['SBAS890D','SBAA106A','非 ADS131M04-Q1','A483h','E483h','CH0
 for(const [f,h] of [['app.js','98cf80f0fd5bb61c578ba516471dda9ecb69c2b8152b9006e7ce57f895b1f1ed'],['style.css','b4fb4285d8055a638ad9997fc1a15ccf59b19a03353366cd947182ff693f5917'],['models.js','61aeeaa1ceface1d6eac26594e34e791503dec2b3d126e7514f98df20c0546e5'],['content.js','b515149000b53e48a593c74df58a7a34d563b48f6c878c99a73ad615e9cdcf40'],['mcu-timing.js','75b49417d443c63eb78804e2689b29c2b3329fed617896bb89f547c91e431416']])eq(hash(f==='app.js'?read(f).replace('Raspberry Pi、Microchip、RLS、Renishaw、Baumer 的','Raspberry Pi 的'):read(f)),h,f+' unchanged');
 for(const s of c.sources)eq(new URL(s.url).hostname,'www.ti.com');
 for(const b of c.blocks)for(const ref of b.sourceIds||[])ok(c.sources.some(s=>s.id===ref));
-ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));ok(read('index.html').includes('五十二篇来源核验工程案例'));
+ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));ok(read('index.html').includes('五十二篇来源核验工程案例'));
 console.log(`${checks} original ADS131M04 CRC-oracle, response-type, history-gate and preservation checks passed. No hardware or candidate code executed.`);

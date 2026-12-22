@@ -24,5 +24,5 @@ eq(all.length,52);eq(new Set(all.map(x=>x.id)).size,52);eq(Object.keys(ctx.windo
 eq(c.id,'adi-ad7606c-readout-deadline');eq(c.verified,'2026-11-14');eq(c.status,'待学习');eq(c.reproduction,'未本站实物复现');eq(c.blocks.length,7);
 for(const term of ['25 ns','0.5～0.65','144','36','7.2','19.975','0.775','第 n−1','部分读取','未运行候选工程'])ok(JSON.stringify(c).includes(term),term);
 eq(c.sources.length,2);ok(c.sources.every(x=>new URL(x.url).hostname==='www.analog.com'));
-ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));ok(read('README.md').includes('#case/'+c.id));
+ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));ok(read('README.md').includes('#case/'+c.id));
 console.log(checks+' AD7606C deadline, identity, boundary and preservation assertions passed; no hardware emulation.');

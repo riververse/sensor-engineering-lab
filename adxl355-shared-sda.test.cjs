@@ -53,6 +53,6 @@ ok(content.includes('未测量 ACK 宽度'),'no waveform measurement');ok(conten
 eq(Array.from(c.sources,s=>new URL(s.url).hostname),['www.analog.com','www.nxp.com'],'primary sources only');
 const prefix=Buffer.from(source).subarray(0,205605);
 eq(crypto.createHash('sha256').update(prefix).digest('hex'),'3f8994507cedbd1a843221f9ca829d379c3e2258c59625802c5de12c82cc576b','nineteen old cases/overviews byte-identical');
-ok(read('index.html').includes('engineering-cases.js?v=20261221.1'),'new content cache version');
+ok(read('index.html').includes('engineering-cases.js?v=20261222.1'),'new content cache version');
 ok(read('index.html').includes('五十二篇来源核验工程案例'),'metadata count');
 console.log(JSON.stringify({kind:'original_byte_and_ACK_slot_logic_not_ADXL355_or_MCU_simulation',checks,byteConfigurations:512,invalidInputs:rejected,oldSourcePrefixPreserved:true}));

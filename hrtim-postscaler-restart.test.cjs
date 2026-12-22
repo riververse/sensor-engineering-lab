@@ -29,5 +29,5 @@ assert.equal(Object.keys(ctx.window.SensorCaseOverviews).length,52);
 assert.deepEqual(Array.from(c.sources,s=>new URL(s.url).hostname),['www.st.com','community.st.com','www.st.com']);
 const description=JSON.stringify(c);
 for(const needle of ['ADC1TAPER','0b10101','JEXTSEL','trigger 5','ADROM=10','RCC_APB2RSTR.HRTIM1RST','ES0430 Rev 10','ADC 转换完成','模拟采样孔径','第 7、19、31','第 12、24、36','未本站实物复现'])assert(description.includes(needle),needle);
-assert(read('index.html').includes('engineering-cases.js?v=20261221.1'));
+assert(read('index.html').includes('engineering-cases.js?v=20261222.1'));
 assert(read('README.md').includes('#case/'+id));

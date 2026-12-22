@@ -74,6 +74,6 @@ const prose=JSON.stringify(c);
 for(const term of ['非 ADS1115L','非 ADS1115-Q1','SBAS444E','±10%','约 25 μs','不是最大启动时间','不是完整系统上界','尚未执行','未知','OS=1','completion_id','没有本站或独立第三方实物复现'])ok(prose.includes(term),term);
 eq(c.sources[0].url,'https://www.ti.com/lit/ds/symlink/ads1115.pdf');
 for(const b of c.blocks)for(const id of b.sourceIds||[])ok(c.sources.some(s=>s.id===id));
-ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));
+ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));
 ok(read('index.html').includes('五十二篇来源核验工程案例'));
 console.log(`${checks} original ADS1115 configuration-generation, repeat-read, unknown-boundary and preservation checks passed. No hardware or candidate code executed.`);

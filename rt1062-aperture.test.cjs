@@ -39,6 +39,6 @@ eq(oldRoute.url,'https://www.nxp.com/docs/en/user-guide/PMSMRT1060.pdf');
 eq(oldRoute.date.includes('2022-07（原文仅标月份）'),true);
 eq(c.blocks.find(b=>b.label==='02 / PWM PHASE').sourceIds.includes('route2022'),true);
 for(const phrase of ['各有一条两槽转换链（2+2）','两 ADC 的 2+1 教学安排不是 NXP 示例','FLEXPWM1_PWM1_OUT_TRIG0_1 经 XBARA1 接到 ADC_ETC_XBAR0_TRIG0','不代表已核实 2024 年 EVKB 示例','不证明两条链的请求可以合并']) eq(JSON.stringify(c).includes(phrase),true);
-eq(read('index.html').includes('engineering-cases.js?v=20261221.1'),true);
+eq(read('index.html').includes('engineering-cases.js?v=20261222.1'),true);
 eq(read('README.md').includes('#case/'+c.id),true);
 console.log(checks+' original aperture, delivery, frame-identity and preservation checks passed.');

@@ -101,5 +101,5 @@ const prose=JSON.stringify(study);
 for(const token of ['STM32L476','TROVS=0','JOVSE=0','ROVSM=0/TROVS=1','不支持','OVSR','OVFS','2026-04-02','2025-05-26','[1,2,6,7]','116','130','128','136','1.5','5.5','0x1003','0x1007','超过 1 ms','弃首留次','不是对芯片同时到达边沿','模型假定所有入账','有限测试只能证明观察区间','尚未执行','未下载、编译、执行或烧录候选代码','没有本站或独立第三方实物复现'])ok(prose.includes(token),token);
 eq(study.blocks.find(b=>b.title==='待执行的台架验收清单').bullets.length,4);
 for(const b of study.blocks)for(const id of b.sourceIds||[])ok(study.sources.some(s=>s.id===id));
-ok(read('index.html').includes('engineering-cases.js?v=20261221.1'));
+ok(read('index.html').includes('engineering-cases.js?v=20261222.1'));
 console.log(`${checks} original completed-event, age, liveness, validation and exact legacy-preservation checks passed. No silicon timing, candidate code or board executed.`);

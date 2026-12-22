@@ -36,5 +36,5 @@ eq(ctx.window.SensorCases.length,52);eq(Object.keys(ctx.window.SensorCaseOvervie
 const c=ctx.window.SensorCases[33];eq(c.id,'adi-cn0608-bridge-reference-plane');eq(c.published,'2026-09');eq(c.verified,'2026-11-22');eq(c.status,'待学习');eq(c.reproduction,'未本站实物复现');
 eq(c.blocks.length,7);eq(c.sources.length,3);for(const s of c.sources)eq(new URL(s.url).host,'www.analog.com');
 for(const phrase of ['不是稳压器的远端闭环反馈','1.9231%','13.53%','不提供丢样阈值','尚未执行','未运行厂商代码'])eq(JSON.stringify(c).includes(phrase),true);
-eq(read('index.html').includes('engineering-cases.js?v=20261221.1'),true);eq(read('README.md').includes('#case/'+c.id),true);
+eq(read('index.html').includes('engineering-cases.js?v=20261222.1'),true);eq(read('README.md').includes('#case/'+c.id),true);
 console.log(count+' original bridge ratio, settling and corpus preservation checks passed.');
