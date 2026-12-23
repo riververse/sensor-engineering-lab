@@ -6048,3 +6048,171 @@ window.SensorCaseOverviews["stm32g431-dual-adc-overlap"] = {
   "boundary": "厂商勘误加理想时间模型，没有板测，不是可直接套用配置。",
   "takeaway": "分开触发、无转换重叠、合规并发，是三个不同判断。"
 };
+
+window.SensorCases.push({
+  "id": "stm32f103-regular-trigger-mux-phase",
+  "maker": "ST",
+  "title": "STM32F103 三相位采样：为什么三个定时器不能直接触发同一个规则组？",
+  "subtitle": "单 ADC · TIM2 帧同步 / TIM3 比较脉冲 / 间断扫描",
+  "question": "把三个不同定时器的事件配置好了，ADC1 能靠一个 EXTSEL 同时收到它们吗？",
+  "summary": "规则组只能单选触发源；等间距三路可推演一个比较脉冲序列和间断 rank，丢一次请求仍需重建帧身份。",
+  "published": "2021-02",
+  "publicationLabel": "所读手册修订",
+  "verified": "2026-12-23",
+  "revision": "STM32F103C8 · RM0008 Rev 21 §11、15；DS5319 Rev 20；ES096 Rev 15",
+  "evidence": "厂商手册及文档勘误 + 原创离线事件模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "debug"
+  ],
+  "conditions": "版本限定 STM32F103C8；ADC1 单独规则组、上计数、等间隔；假定稳态已同步和空闲，忽略同步延迟，不提供可直接烧写的初始化代码。",
+  "sources": [
+    {
+      "id": "part",
+      "label": "DS5319 Rev 20 · 表 2：中密度器件资源",
+      "url": "https://www.st.com/resource/en/datasheet/stm32f103cb.pdf#page=10",
+      "date": "2025-07；2026-12-23 核对"
+    },
+    {
+      "id": "clk",
+      "label": "RM0008 Rev 21 · §7.2 时钟树及倍频（93–94 页）",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=93",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "adc",
+      "label": "RM0008 Rev 21 · 表 67：规则组触发选择、转换时间",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=225",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "disc",
+      "label": "RM0008 Rev 21 · §11.3.10：间断模式",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=222",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "bits",
+      "label": "RM0008 Rev 21 · ADC_CR1 DISCEN / DISCNUM",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=238",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "reset",
+      "label": "RM0008 Rev 21 · §15.3.14：从定时器复位",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=395",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "tim",
+      "label": "RM0008 Rev 21 · TIMx_CR2 MMS 与 TIMx_SMCR（406–408 页）",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=406",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "itr",
+      "label": "RM0008 Rev 21 · 表 86：TIM3 的 ITR1 选择 TIM2",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=409",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "dma",
+      "label": "RM0008 Rev 21 · 表 78：DMA1 请求映射",
+      "url": "https://www.st.com/resource/en/reference_manual/cd00171190.pdf#page=282",
+      "date": "2021-02；2026-12-23 核对"
+    },
+    {
+      "id": "err",
+      "label": "ES096 Rev 15 · §2.6.2 TRGO 文档勘误",
+      "url": "https://www.st.com/resource/en/errata_sheet/CD00190234-.pdf#page=14",
+      "date": "2022-03；2026-12-23 核对"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / ROUTE",
+      "title": "三路定时事件不是三个 ADC1 规则组入口",
+      "paragraphs": [
+        "设想每 60 µs 一帧，期望 A、B、C 在 10、30、50 µs 请求采样。在 STM32F103C8（中密度，两颗 ADC）上，RM0008 表 67 的 ADC1 规则组选项中，TIM2_CC2 是 011，TIM3_TRGO 是 100，TIM4_CC4 是 101。EXTSEL[2:0] 是单选码，不是事件掩码；配置 011 只选择前者，不能同时接收三者。",
+        "ADC1 与 ADC2 的独立规则组或注入组是另一种安排；两颗 ADC 不等于三路同时采样；注入组的触发、优先关系与结果寄存器也不同。本例只用 ADC1 规则组，禁用连续转换和注入组。"
+      ],
+      "sourceIds": [
+        "part",
+        "adc"
+      ]
+    },
+    {
+      "label": "02 / COUNTER",
+      "title": "用一个 20 µs 事件序列承接三次等间距请求",
+      "paragraphs": [
+        "候选映射（纸面核对，未上板）：假定 HCLK=72 MHz，APB1=36 MHz（÷2），TIM2/TIM3 输入时钟因定时器倍频为 72 MHz，各 PSC=71 得 1 MHz 计数时钟。TIM2 向上计数 ARR=59，MMS=010 用 Update 产生每 60 µs 的帧基准；TIM3 选择 ITR1（TS=001）接 TIM2，SMS=100 复位计数。",
+        "TIM3 向上计数 ARR=19，CCR1=10，MMS=011 采用 CC1 比较脉冲而不是 Update TRGO。以一次已确认的同步复位为 t=0，理想模型在 10、30、50 µs 比较，下一帧是 70、90、110 µs。TIM3 的 CNT 初值不会被周期性复位保留；相位由 CCR1 和计数网格决定。不把软件置位 UG 或自然回绕直接看成额外采样。"
+      ],
+      "sourceIds": [
+        "clk",
+        "reset",
+        "tim",
+        "itr",
+        "err"
+      ],
+      "formula": "计数步长 = (71+1)/72 MHz = 1 µs；T帧=(59+1)×1=60 µs；T子=(19+1)×1=20 µs"
+    },
+    {
+      "label": "03 / RANK",
+      "title": "规则组间断模式：一笔触发推进一个 rank",
+      "paragraphs": [
+        "ADC1_CR2.EXTSEL=100、EXTTRIG=1 选 TIM3_TRGO，CONT=0；SCAN=1，DISCEN=1，DISCNUM=000 表示每次请求只推进 1 笔，SQR1.L=2 表示总共 3 个规则组 rank，SQRx 依次配置 A、B、C 对应的合法模拟通道。三个事件全部到达且转换完成后，下一个事件才重新从 A 开始。若不用间断模式，一次触发会把三个 rank 连续转换，不能按三个时间点独立采。",
+        "假设 PCLK2=72 MHz、ADC 预分频 ÷6 得 12 MHz，选 13.5 周期采样，12 位转换另需 12.5 周期。模型忽略触发和跨时钟同步延迟，单笔转换 2.167 µs；20 µs 间隔剩约 17.833 µs（不是实测余量）。真正的采样建立、触发延迟偏差、DMA 访问上界都要单独核对。"
+      ],
+      "sourceIds": [
+        "clk",
+        "adc",
+        "disc",
+        "bits"
+      ],
+      "formula": "Tconv=(13.5+12.5)/12 MHz=2.1667 µs；同一通道的更新间隔为 3×20=60 µs。"
+    },
+    {
+      "label": "04 / COUNTEREXAMPLE",
+      "title": "如果 30 µs 的请求没有送到 ADC，第三个值会是谁？",
+      "paragraphs": [
+        "理想正常序列：10→A，30→B，50→C，70→A。假设 30 µs 的脉冲在到达 ADC 之前被丢弃（不是忙时触发行为假设），则 10→A，50→B，70→C，90→A。只按 DMA 数组位置仍能得到三笔，但它们已跨过帧边界；TIM3 计数器下次复位本身不等于 ADC rank 指针复位。",
+        "ADC1 DMA 请求映射 DMA1 Channel 1，以正常单 ADC 模式读取 ADC_DR，内存递增存放结果；DMA 读取成功不携带定时器相位或 rank 标签。不能在另一个共享同一 DMA 通道的外设同时产生请求。丢触发后须停止发布不完整帧，按已核实初始化/恢复契约重新对齐，不能只把 DMA 下标清零。"
+      ],
+      "sourceIds": [
+        "disc",
+        "dma",
+        "reset"
+      ]
+    },
+    {
+      "label": "05 / VERIFY",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。先确认确切器件/硅片版本与时钟树，参照 ES096 §2.6.2 文档勘误，先开目的外设时钟再允许主定时器发脉冲，不在接收触发时切换目的时钟。先在触发屏蔽时加载预装载值和清理状态，建立明确的首帧相位及首 rank，再放行。",
+        "在获准、安全低压台架上用独立时标核对帧基准、三次请求与转换结果对应，固定不同稳定通道电压以识别 A/B/C；捕获转换完成或 DMA 标记只能验证数据对应而不是模拟采样时刻。分别核对启动、稳态和重启，确认没有额外 Update 触发；若无法证明三路身份则判为未验证。非等间隔请求不一定适合本方案，须另查触发合成或其他 MCU 的路由能力。"
+      ],
+      "sourceIds": [
+        "part",
+        "err",
+        "reset",
+        "adc",
+        "dma"
+      ],
+      "bullets": [
+        "检查器件版本、TIM2/TIM3 实际输入时钟、ADC 分频及预装载。",
+        "对照 10/30/50 µs 的理想请求，测量真实相位与转换延迟。",
+        "固定 A/B/C 不同输入并对照 DMA 次序，验证每帧三个实际触发。",
+        "检查启动、重启、缺失触发后的帧身份；无证据不发布有效帧。"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["stm32f103-regular-trigger-mux-phase"] = {
+  "problem": "三个定时器有三种触发事件，但 ADC1 规则组只有一个选择码。",
+  "method": "用一个等间隔 CC1 脉冲流令 ADC1 间断扫描逐个推进 rank，再核对首帧及缺失请求。",
+  "boundary": "原厂映射与离线事件模型，未上板；不证明时序精度、模拟建立或恢复行为。",
+  "takeaway": "定时器事件数、被选中的请求数和 ADC 数据的帧身份是三个层次。"
+};

@@ -472,3 +472,39 @@ window.SensorCaseFrames["stm32g431-dual-adc-overlap"] = {
     ]
   ]
 };
+
+window.SensorCaseFrames["stm32f103-regular-trigger-mux-phase"] = {
+  "title": "选择一个触发源，再追踪三个 rank",
+  "frames": [
+    [
+      "选路",
+      [
+        "TIM2_CC2\n011",
+        "TIM3_TRGO\n100",
+        "TIM4_CC4\n101"
+      ],
+      1,
+      "固定 EXTSEL=100 只选择 TIM3_TRGO，另外两个源不能同时由该单选字段送入。"
+    ],
+    [
+      "正常帧",
+      [
+        "A 请求\n10 µs",
+        "B 请求\n30 µs",
+        "C 请求\n50 µs"
+      ],
+      2,
+      "间断模式每次触发推进一个 rank，三笔请求均到达才形成完整的理想帧。"
+    ],
+    [
+      "少一笔",
+      [
+        "A 请求\n10 µs",
+        "B 请求\n50 µs",
+        "C 请求\n70 µs"
+      ],
+      2,
+      "若 30 µs 的脉冲未到达，第三笔会跨到下一帧；DMA 三笔完成不代表相位正确。"
+    ]
+  ]
+};

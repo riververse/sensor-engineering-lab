@@ -395,3 +395,5 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 - [STM32G431 双采：保留前笔还是后笔？](#case/stm32g431-adc-keep-first-or-second)：分别核对两条勘误与三路扫描的转换预算；无板级实测。
 
 - [STM32G431 双 ADC 触发与转换重叠](#case/stm32g431-dual-adc-overlap)：核对完整时间窗、模式和分频，含跨周期反例，无板级实测。
+
+- [STM32F103 规则组触发选择与等间距采样](#case/stm32f103-regular-trigger-mux-phase)：一个触发源、间断 rank、启动和丢触发反例，原厂映射与合成模型，未上板。
