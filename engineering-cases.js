@@ -6216,3 +6216,142 @@ window.SensorCaseOverviews["stm32f103-regular-trigger-mux-phase"] = {
   "boundary": "原厂映射与离线事件模型，未上板；不证明时序精度、模拟建立或恢复行为。",
   "takeaway": "定时器事件数、被选中的请求数和 ADC 数据的帧身份是三个层次。"
 };
+
+window.SensorCases.push({
+  "id": "ti-f280039c-uneven-soc-sync",
+  "maker": "TI",
+  "title": "三颗 ADC 同时触发，为什么下一帧可能不同步？",
+  "subtitle": "TMS320F280039C · ePWM3 SOCB / 不等数量 SOC / 转换排队 / 数据就绪",
+  "question": "采 A、B、C 的同时，只在 ADCA 增加一笔辅助采样，能不能保证下个周期仍然同拍？",
+  "summary": "把公共触发、每颗 ADC 的转换占用和结果寄存器锁存三个时间点分开；辅助采样可能挤掉下一帧的同步预算。",
+  "published": "2024-03",
+  "publicationLabel": "所读手册修订",
+  "revision": "SPRUIW9C（2024-03）；SPRSP61C（2023-12）；SPRZ496E（2026-08，Silicon Rev 0）",
+  "verified": "2026-12-26",
+  "evidence": "厂商手册（同步操作与时序）+ 原创离线整数事件模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "adc",
+    "driver",
+    "debug"
+  ],
+  "conditions": "版本固定：TMS320F280039C，12 位 ADC，按 SPRUIW9C §16.13.1.1–3 的同步操作前提；例子由 ADCA/ADCC 推广到 ADCA/B/C。假设 PERx.SYSCLK 与 SYSCLK 同为 120 MHz，ADCCTL2.PRESCALE=4（÷3，40 MHz），每一对对应 SOC 的触发选择、采样窗和轮询优先关系相同，无其他请求或软件触发，首轮 ADC 全部空闲、轮询指针已对齐。输入通道依具体封装选择合法引脚；不接设备、不提供上板即用初始化。",
+  "sources": [
+    {
+      "id": "sync",
+      "label": "TI SPRUIW9C §16.13.1.1 · Basic Synchronous Operation",
+      "url": "https://www.ti.com/document-viewer/lit/html/SPRUIW9C/GUID-EFF2D162-4A36-4A87-9C71-72196EBC540B",
+      "date": "2024-03 修订；2026-12-26 核对"
+    },
+    {
+      "id": "uneven",
+      "label": "TI SPRUIW9C §16.13.1.3 / 图 16-16、16-17 · SOC 数量不等",
+      "url": "https://www.ti.com/document-viewer/lit/html/SPRUIW9C/GUID-E1A79572-3B00-4DD2-931D-FC0EF797A332",
+      "date": "2024-03 修订；2026-12-26 核对"
+    },
+    {
+      "id": "priority",
+      "label": "TI SPRUIW9C §16.5 · 转换优先级与 RRPOINTER",
+      "url": "https://www.ti.com/document-viewer/lit/html/SPRUIW9C/GUID-F57142A6-B680-46A0-87EE-AADC9FEB2CEC",
+      "date": "2024-03 修订；2026-12-26 核对"
+    },
+    {
+      "id": "timing",
+      "label": "TI SPRSP61C §6.13.3.2.4 / 表 6-18、6-19 · ADC 时序",
+      "url": "https://www.ti.com/document-viewer/TMS320F280039C/datasheet/GUID-1E9969CC-50A1-4C44-834C-12666B5B443C",
+      "date": "2023-12 修订；2026-12-26 核对"
+    },
+    {
+      "id": "limits",
+      "label": "TI SPRSP61C §6.13.3.2.1 · ADC 时钟与采样窗条件",
+      "url": "https://www.ti.com/document-viewer/TMS320F280039C/datasheet/GUID-XXXXXXXX-SF0T-XXXX-XXXX-000000183204",
+      "date": "2023-12 修订；2026-12-26 核对"
+    },
+    {
+      "id": "err",
+      "label": "TI SPRZ496E p.12 · ADC 分频及 DMA 读取旧数据勘误",
+      "url": "https://www.ti.com/lit/pdf/SPRZ496#page=12",
+      "date": "2026-08 修订；适用 Silicon Rev 0"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / TRIGGER AND SOC",
+      "title": "一条触发线背后有三套独立转换队列",
+      "paragraphs": [
+        "TI 手册 §16.13.1.1 的两 ADC 示例说明：相同编号的 SOC（一次转换任务）若触发选择、采样周期和优先级安排一致，可同步工作。F280039C 具有 ADCA、ADCB、ADCC；此规则可扩展到三颗 ADC。同一编号 SOC 不限定物理通道编号，采样窗也不必全局相同，只需相互同步的任务匹配。",
+        "纸面映射：三颗 ADC 的 SOC0（A0/B0/C0）和 SOC1 均设 ADCSOCxCTL.TRIGSEL=10（ePWM3 SOCB），ACQPS 分别为 19 和 30。ADCA 另开 SOC2，TRIGSEL=10、ACQPS=30。保持同样的轮询模式（SOCPRIORITY=0），首次触发前确认轮询状态从 SOC0 开始、没有未完成任务；其余 SOC 禁止产生请求。本例只比较抽象的两次共同触发间隔，不给出未经板测的 PWM 初始化代码。"
+      ],
+      "sourceIds": [
+        "sync",
+        "uneven",
+        "priority"
+      ]
+    },
+    {
+      "label": "02 / TIME BUDGET",
+      "title": "20 和 31 周期采样窗，加上多少转换占用？",
+      "paragraphs": [
+        "手册表 6-18/19：采样保持窗口 tSH=(ACQPS+1)×SYSCLK 周期；在整数 3 分频、PRESCALE=4 下，窗口结束后，下一笔可开始需 tEOC=31 周期，而 ADCRESULTx 锁存需 tLAT=34 周期。两者相差 3 周期，下一笔允许开始不等于上一笔已经可读。这里用手册时序的理想连排，无额外仲裁与跨时钟延迟。",
+        "取共同首个采样窗开始为第 0 周期（不是 ePWM 边沿）。SOC0 窗口 [0,20]，SOC1 窗口 [51,82]；ADCA 还会在 [113,144] 采 SOC2。ADCB/C 的最后结果在 116 周期锁存，ADCA 在 178 锁存；下一次可调度点分别为 113、175。每周期 8.333 ns，20/31 周期窗约 166.7/258.3 ns；满足表列低源阻抗最小窗与 ≥1 ADCCLK 周期，但实际信号源建立与温漂仍须另证。"
+      ],
+      "formula": "SOC0: S/H 0–20，下一笔 51，锁存 54；SOC1: S/H 51–82，下一笔 113，锁存 116；SOC2: S/H 113–144，下一笔 175，锁存 178（SYSCLK 周期）。",
+      "sourceIds": [
+        "timing",
+        "limits"
+      ]
+    },
+    {
+      "label": "03 / COUNTEREXAMPLE",
+      "title": "第一次同拍，第二次却晚了 25 个时钟",
+      "paragraphs": [
+        "厂商 §16.13.1.3 的结论：只用一个触发源时，可以安排某 ADC 多做几个 SOC；若新的请求早于全部转换结束，短序列 ADC 已空闲并开始 SOC0，长序列 ADC 仍要等待，导致不同步。这正是图 16-17 的反例。",
+        "本站合成两脉冲测试：第二个已到达模块的请求在第 150 周期（1.25 µs），B/C 已经空闲，A 的旧 SOC2 还占用到第 175 周期。因此第二帧 SOC0 的理想窗口起点 B/C=150，A=175，相同窗口长度下采样时刻相差 25 周期，约 208.3 ns。此例只推演两次触发；继续每 150 周期发请求可能积压甚至丢请求，不能用这个公式假定无限稳定。",
+        "改为第 240 周期（2 µs）的第二次请求，三路首个采样窗理想模型重新都从 240 开始；A 最迟锁存 178，留下 62 周期约 0.517 µs 供读取、同步延迟和裕量。240 仅为纸面候选，不承诺真实高速工作。"
+      ],
+      "formula": "Δt = (175 − 150) / 120 MHz = 208.3 ns；T = 240 / 120 MHz = 2 µs；剩余锁存余量 = (240−178)/120 MHz ≈ 0.517 µs。",
+      "sourceIds": [
+        "uneven",
+        "timing"
+      ]
+    },
+    {
+      "label": "04 / READ FRESH DATA",
+      "title": "再看 DMA：同拍采到了，不等于搬来的是新值",
+      "paragraphs": [
+        "独立风险：Rev E 勘误 p.12 说明 Rev 0 的 late ADCINT 触发空闲 DMA 时，若 tINT(LATE) 至 tLAT 相差至少 3 周期（PRESCALE>2），DMA 直接先读对应 ADCRESULT 且未先读取其他值，可能取到旧结果。上述 ÷3 配置正好落在这个风险条件；即使请求周期足够长，同步采样也不能自动消除该风险。",
+        "勘误给出的规避思路是两个 DMA 通道由同一 ADCINT 触发，前一通道作为占位传输，第二通道才读新结果；需要按手册设置并验证通道仲裁和实际读取时序，不是在业务数据里丢掉第一帧。该勘误也指出 CPU ISR、CPU 轮询或 CLA 触发读取不属于这个特定 DMA 风险，但仍要单独验收所有 ADC 的结果身份、先后与等待。本文不声称实现了 DMA 规避或实测。"
+      ],
+      "sourceIds": [
+        "timing",
+        "err"
+      ]
+    },
+    {
+      "label": "05 / VERIFY",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。先确认具体器件、硅版本、实际 SYSCLK 与 ADC 分频、模拟输入额定范围与源阻抗；勘误要求使用整数分频以避免分数分频性能下降。共同触发输出、ADC 采样时刻、结果锁存及 DMA 读出必须分别看。所有原厂资料仅作带出处的技术解读，不转载原图或原代码。"
+      ],
+      "bullets": [
+        "冻结三个模块 SOC/CHSEL/TRIGSEL/ACQPS/优先级与 RRPOINTER 初始条件；先屏蔽触发、完成初始化与时钟稳定，再对齐并放行。",
+        "在获准低压台架中，用两次独立触发间隔扫过长队列结束边界，先复核三路采样的相对时间，再查看是否有未处理请求。GPIO 或 ISR 标记不等于模拟采样保持瞬间。",
+        "以三路可区分的安全低压测试信号和已知变化核对各 ADCRESULT0/1 及 ADCARESULT2 的帧身份；使用时戳或厂家允许的 PPB 延迟证据。单个 EOC 不证明三颗 ADC 均已完成。",
+        "分别比较 CPU 读取与按勘误规避的 DMA 读取，确认新值、丢样、过载和恢复；在实际任务/总线最坏负载留足周期余量后再发布同步帧。若新触发落入旧占用，标记未经验证或不完整，不凭数组长度放行。"
+      ],
+      "sourceIds": [
+        "sync",
+        "uneven",
+        "timing",
+        "err"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["ti-f280039c-uneven-soc-sync"] = {
+  "problem": "增加一次辅助 ADC 转换后，共同触发仍在同一时刻发出，却可能在下一帧造成实际采样错开。",
+  "method": "按每颗 ADC 的 SOC 队列分别算采样窗、下一笔可开始点及结果锁存点，再把最长队列和 DMA 新鲜度分开验收。",
+  "boundary": "F280039C 厂商手册、勘误及原创两脉冲时序模型；未进行板级实测或 DMA 配置验证。",
+  "takeaway": "同一个 ePWM 事件不等于各 ADC 同一瞬间采样；下一帧必须等待最长队列的约束。"
+};

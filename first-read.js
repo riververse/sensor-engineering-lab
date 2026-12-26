@@ -95,6 +95,7 @@ window.SensorFirstRead={
     'stm32f103-quadrature-filter-order':'编码器用两路电平 A、B 谁先变化来表示方向。假设 A 先到 2 微秒，但去除短脉冲的滤波器把 A 多留了 3 微秒，程序就会看到 B 先到 1 微秒，方向也跟着反了。',
     'baumer-eb260f-iolink-count-continuity':'编码器用两路电平 A、B 的变化计数。正转一整格，电平可能从 00 依次到 10、11、01，又回到 00。若中间没有记录，单看起点和终点就像完全没动过。',
     'ti-sincos-sample-skew-bidirectional':'两路电压合起来表示方向。假设轴每毫秒转 1°，第二路晚取 0.1 毫秒，就多走了 0.1°。一旦反转，同样的时差变成少走 0.1°。固定补偿还能管用吗？',
+    'ti-f280039c-uneven-soc-sync':'A、B、C 同时开工，B/C 每轮做两笔，A 额外做第三笔。到下一次共同请求时，B/C 已空闲，A 还在忙。先算哪颗 ADC 最先能接单，再计算采样相差多少。',
     'stm32f103-regular-trigger-mux-phase':'三个触发入口只能选一个。用 20 µs 比较脉冲依次请求 A、B、C，再判断中间少一个脉冲会如何错帧。',
     'stm32g431-dual-adc-overlap':'先画两个从采样到 SAR 结束的窗口；再核对触发源预分频，最后查跨周期。',
     'stm32g431-adc-keep-first-or-second':'换通道和 ADC 等太久是两回事。先单独按两条勘误判断保留哪笔，再算三路双采是否赶得上 5 微秒。',

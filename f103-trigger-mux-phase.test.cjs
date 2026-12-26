@@ -44,5 +44,5 @@ test('sources, identity, and scope retained in rendering data',()=>{
  a.ok(c.blocks[4].paragraphs[0].includes('尚未执行'));
  a.ok(ctx.window.SensorGuide.cards.get(id).keywords.includes('EXTSEL'));
  a.equal(ctx.window.SensorCaseFrames[id].frames.length,3);a.ok(ctx.window.SensorFirstRead.cases[id]);
- a.ok(read('index.html').includes('first-read.js?v=20261223.1'));a.ok(read('README.md').includes('#case/'+id));
+ a.ok(read('index.html').includes('first-read.js?v=20261226.1'));a.ok(read('README.md').includes('#case/'+id));
 });

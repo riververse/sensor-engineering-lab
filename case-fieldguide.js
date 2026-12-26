@@ -244,6 +244,7 @@
       'STM32F103RB · 正交编码器高速反向计数',
       'ST 的计数方向表依据滤波后的边沿和另一路的电平判断方向。两路滤波的确认时间不同，先后关系就可能改变。'
     ],
+    'ti-f280039c-uneven-soc-sync': ['sync mixed lost','C2000 F280039C ADCA ADCB ADCC SOC 不等 队列 共同触发 ePWM3 SOCB RRPOINTER ADCINT DMA 旧数据','F280039C · 一颗 ADC 多做一笔，下一轮失去同步','TI 原厂同步规则和转换时序，合成模型未上板。'],
     'stm32f103-regular-trigger-mux-phase': ['sync mixed lost','STM32F103 ADC 三定时器 三路采样 三相位 EXTSEL ITR1 TRGO CC1 间断扫描 DISCEN','STM32F103 · 三个相位只有一个触发选择','原厂寄存器映射及教学时序，未在任何实物验证。'],
     'stm32g431-dual-adc-overlap': ['sync mixed drift','STM32G431 G441 双 ADC 并发 转换重叠 同步异步 分频 触发','STM32G431 · 双 ADC 错开触发','原厂勘误与纸面时间窗，不是板级波形。'],
     'stm32g431-adc-keep-first-or-second': [
