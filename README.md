@@ -399,3 +399,5 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 - [STM32F103 规则组触发选择与等间距采样](#case/stm32f103-regular-trigger-mux-phase)：一个触发源、间断 rank、启动和丢触发反例，原厂映射与合成模型，未上板。
 
 - [F280039C 三 ADC 同步与 SOC 数量不等](#case/ti-f280039c-uneven-soc-sync)：SPRUIW9C §16.13.1.1–3，SPRSP61C 表 6-18/19 与 SPRZ496E p.12；同触发下一帧仍可能因辅助 SOC 排队而错相。独立整数事件模型与 DMA 新鲜度边界，未上板。运行 `node --test f280039c-uneven-soc.test.cjs`。
+
+- [LTC2500-32 读操作定义平均窗口](#case/adi-ltc2500-32-read-defined-average)：Rev B pp.39–45 图42–47/表5、串行时序；读出晚一拍使 N=4→5、M=4→8，恒定码 8000→5000。原创整数模型，未上板。运行 `node --test ltc2500-read-average.test.cjs`。

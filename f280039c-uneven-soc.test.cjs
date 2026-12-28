@@ -58,5 +58,5 @@ test('source version and three replay frames, not board-tested',()=>{
  a.ok(c.sources.find(s=>s.id==='uneven').url.endsWith('GUID-E1A79572-3B00-4DD2-931D-FC0EF797A332'));
  a.ok(c.blocks[0].paragraphs.join('').includes('TRIGSEL=10'));a.ok(c.blocks[3].paragraphs.join('').includes('PRESCALE>2'));
  a.ok(c.blocks[4].paragraphs[0].includes('尚未执行'));a.ok(ctx.window.SensorGuide.cards.get(id).keywords.includes('RRPOINTER'));
- a.equal(ctx.window.SensorCaseFrames[id].frames.length,3);a.ok(ctx.window.SensorFirstRead.cases[id]);a.ok(read('README.md').includes('#case/'+id));a.ok(read('index.html').includes('20261226.1'));
+ a.equal(ctx.window.SensorCaseFrames[id].frames.length,3);a.ok(ctx.window.SensorFirstRead.cases[id]);a.ok(read('README.md').includes('#case/'+id));a.ok(read('index.html').includes('20261228.1'));
 });
