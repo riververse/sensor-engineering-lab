@@ -103,3 +103,5 @@ window.SensorFirstRead={
     'stm32f103-dma-wrap-history':'硬件自动往内存搬数据（DMA）。假设一块内存能放 8 个数，写到一半会亮起半满标志（HT），写满会亮起完成标志（TC），随后从头再写。写了 8 个和写了 16 个，这两个标志可能全都亮着。怎样分辨多写过一轮？'
   }
 };
+
+window.SensorFirstRead.cases["ti-mspm0-rare-code-jump-budget"] = "恒定输入2000码，有一笔突然变成2064。8笔平均后偏8格，再叠加2格正常误差。先判断是否通过8格限制，再算16笔三通道能否赶上50微秒。";

@@ -58,5 +58,5 @@ test('source and route metadata preserve paper-vs-hardware boundary',()=>{
  for(const s of c.sources)a.equal(new URL(s.url).hostname,'www.analog.com');
  a.ok(c.blocks[2].formula.includes('-37.5%'));a.ok(c.blocks[3].paragraphs.join('').includes('54 位'));
  a.ok(c.blocks[4].paragraphs[0].includes('尚未执行'));a.equal(ctx.window.SensorCaseFrames[id].frames.length,3);a.ok(ctx.window.SensorFirstRead.cases[id]);a.ok(ctx.window.SensorGuide.cards.get(id).keywords.includes('CO'));
- a.ok(read('README.md').includes('#case/'+id));a.ok(read('index.html').includes('20261228.1'));
+ a.ok(read('README.md').includes('#case/'+id));a.ok(read('index.html').includes('20261230.1'));
 });
