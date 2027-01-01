@@ -9,6 +9,7 @@
   };
   // 检索词、原问题所在工况、资料能支持的事实。小标题保留器件型号，便于跨厂商比较。
   const entries = {
+    'microchip-dspic33ep-qei-coherent-read': ['position mixed sync','dsPIC33EP256MC506 QEI POS1HLD POS1CNTL 撕裂读取 进位 借位 快照 ISR','dsPIC33EP · 编码器位置跨字读取','Microchip 手册明确低字读取锁存高字，本站离线模拟正常进借位与并发覆盖。'],
     'ti-mspm0-rare-code-jump-budget': ['jitter slow','MSPM0G3507 ADC_ERR_06 脉冲噪声 跳码 64 LSB 异常 过采样 中值 误差预算 转换率 时间','MSPM0G3507 · 输入不变但 ADC 偶发跳码','TI 勘误记录固定幅度的码跳变，本站用离线故障注入比较平均残差和截止期。'],
     'ti-tipd120': [
       'drift','测温不准 温度漂移 三线制 引线补偿 热电阻 Pt100 温漂',

@@ -105,3 +105,5 @@ window.SensorFirstRead={
 };
 
 window.SensorFirstRead.cases["ti-mspm0-rare-code-jump-budget"] = "恒定输入2000码，有一笔突然变成2064。8笔平均后偏8格，再叠加2格正常误差。先判断是否通过8格限制，再算16笔三通道能否赶上50微秒。";
+
+window.SensorFirstRead.cases["microchip-dspic33ep-qei-coherent-read"] = "计数从0x0000FFFF变成0x00010000，只动一格。若低字读的是FFFF、高字读的是0001，拼出的是什么？再试保持字与中断覆盖。";

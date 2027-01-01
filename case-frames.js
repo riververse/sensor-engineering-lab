@@ -616,3 +616,39 @@ window.SensorCaseFrames["ti-mspm0-rare-code-jump-budget"] = {
     ]
   ]
 };
+
+window.SensorCaseFrames["microchip-dspic33ep-qei-coherent-read"] = {
+  "title": "一格运动怎样变成 65536 格的错读",
+  "frames": [
+    [
+      "跨字进位",
+      [
+        "t0 0000FFFF\n低字 FFFF",
+        "t1 00010000\n实际+1",
+        "t2 读实时高字0001\n误拼 0001FFFF"
+      ],
+      2,
+      "低字来自旧计数、高字来自新计数，结果从未在这段时间出现。"
+    ],
+    [
+      "读取保持字",
+      [
+        "读低字 FFFF\nHLD 捕获0000",
+        "真实计数进位\nHLD 仍为0000",
+        "读 HLD 0000\n快照0000FFFF"
+      ],
+      2,
+      "保持寄存器保住了第一次访问时的高字，即使计数继续向前走，仍能组合两个同时刻的字。"
+    ],
+    [
+      "第二读者",
+      [
+        "任务读 FFFF\nHLD=0001",
+        "ISR 读低字0000\nHLD=0002",
+        "任务读 HLD\n误拼0002FFFF"
+      ],
+      1,
+      "仍需同一 QEI 的快照所有权；硬件锁存不保证两条软件指令不会被抢占。"
+    ]
+  ]
+};

@@ -6652,3 +6652,142 @@ window.SensorCaseOverviews["ti-mspm0-rare-code-jump-budget"] = {
   "boundary": "MSPM0G3507 Rev B/C/D 厂商勘误和历史手册，算例是理想故障注入，未进行板级故障概率或性能实测。",
   "takeaway": "选过采样倍率不能只看 ENOB；同时检查一次异常的残差、多错边界、转换吞吐和故障证据。"
 };
+
+window.SensorCases.push({
+  "id": "microchip-dspic33ep-qei-coherent-read",
+  "maker": "Microchip",
+  "title": "编码器只走了一格，为什么软件的位置突然跳了 65536 格？",
+  "subtitle": "dsPIC33EP256MC506 · 32 位 QEI / 16 位寄存器 / 快照与并发",
+  "question": "A/B 脉冲没有丢，计数器仍在正常变化。为何读取两个 16 位寄存器之后的位置会严重错误？",
+  "summary": "从进位、借位与中断抢占三个时序复现撕裂读取，理解硬件保持寄存器和软件快照所有权。",
+  "published": "2018-02",
+  "publicationLabel": "所读参考手册修订",
+  "revision": "DS70000601C（2018-02）；dsPIC33EP256MC506 DS70000657J（2020-06）；DS80000533T（2023）",
+  "verified": "2027-01-01",
+  "evidence": "厂商数据手册、参考手册和勘误 + 原创离散计数事件模型",
+  "reproduction": "未本站实物复现",
+  "status": "待学习",
+  "lessons": [
+    "driver",
+    "error",
+    "debug"
+  ],
+  "conditions": "版本限定 dsPIC33EP256MC506 的 QEI1，假设普通自由运行 32 位计数、不使用 Index/Home 重置、特殊模数或初始化写入，不假定实际时钟或引脚。采用离散顺序读事件，不模拟同一总线周期的硬件仲裁；数值为教学合成。",
+  "sources": [
+    {
+      "id": "ds",
+      "label": "Microchip DS70000657J · p.260 寄存器17-4~17-6",
+      "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU16/ProductDocuments/DataSheets/dsPIC33EPXXXGP50X-dsPIC33EPXXXMC20X-50X-and-PIC24EPXXXGP-MC20X-Family-Data-Sheet-DS70000657J.pdf#page=260",
+      "date": "2020-06 Rev J；核验 2027-01-01"
+    },
+    {
+      "id": "hold",
+      "label": "Microchip DS70000601C · §3.1 / p.20 位置计数读取与写入",
+      "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/70000601c.pdf#page=20",
+      "date": "2009-06 首版；2018-02 Rev C；核验 2027-01-01"
+    },
+    {
+      "id": "block",
+      "label": "Microchip DS70000657J · Fig.17-1 / p.252 QEI 模块",
+      "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU16/ProductDocuments/DataSheets/dsPIC33EPXXXGP50X-dsPIC33EPXXXMC20X-50X-and-PIC24EPXXXGP-MC20X-Family-Data-Sheet-DS70000657J.pdf#page=252",
+      "date": "2020-06 Rev J；核验 2027-01-01"
+    },
+    {
+      "id": "err",
+      "label": "Microchip DS80000533T · 表2、事项13/14、32–34",
+      "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU16/ProductDocuments/Errata/dsPIC33EPXXXGP50X-dsPIC33EPXXXMC20X-50X-and-PIC24EPXXXGP-MC20X-Family-Silicon-Errata-and-Data-Sheet-Clarification-DS80000533.pdf",
+      "date": "2023 Rev T；核验 2027-01-01"
+    }
+  ],
+  "blocks": [
+    {
+      "label": "01 / COUNTER",
+      "title": "先认识硬件计数器与两个可独立读的字",
+      "paragraphs": [
+        "以 dsPIC33EP256MC506 为例，QEI 对 A/B 相位转换计数，内部位置宽度 32 位。CPU 通过 POS1CNTL（低16位）与 POS1CNTH（高16位）访问它。另有一个 POS1HLD（高字保持寄存器），初看像多余的第三份数据，实际承担读写一致性。这里不讨论引脚或滤波配置。",
+        "十六进制每四位代表16 bit。0x0000FFFF=65535，下一格为0x00010000=65536；低字溢出归零，高字进位。两次 CPU 总线访问之间，外设不会因为软件正在读取就自动停止计数。"
+      ],
+      "formula": "P = H×65536 + L；H、L 都是 0…65535。",
+      "sourceIds": [
+        "ds",
+        "block",
+        "hold"
+      ]
+    },
+    {
+      "label": "02 / TORN READ",
+      "title": "正向进位和反向借位分别走一遍",
+      "paragraphs": [
+        "错误做法：先读低字再直接读实时高字。t0 计数 0x0000FFFF，读低字 FFFF；t1 加一到 0x00010000；t2 读高字 0001。拼成 0x0001FFFF=131071。与 t0 相差65536，与 t2 相差65535；真实轴只移动一格。",
+        "反向：t0 为0x00010000，先读低字0000；t1 减一成为0x0000FFFF；t2 实时高字0000。拼成0x00000000，与 t0 相差 −65536。在不跨低字边界时，这种程序可能运行很久都没暴露。先高后低只是换一种错配方向，不能保证正确。"
+      ],
+      "formula": "错误拼接：H(t2)×65536+L(t0) ≠ P(t0)。",
+      "sourceIds": [
+        "hold"
+      ]
+    },
+    {
+      "label": "03 / LATCH",
+      "title": "正确读法：低字访问触发高字快照",
+      "paragraphs": [
+        "按 DS70000601C §3.1：读取 POS1CNTL 时硬件同时将 POS1CNTH 保存到 POS1HLD；第二次访问必须读 POS1HLD 而非实时 POS1CNTH。正向例中拿到 FFFF 和 0000，恢复 t0 的65535，即使计数已经到了65536。反向同理恢复65536。",
+        "原创伪代码，用两个独立语句保留读取次序：uint16_t lo = POS1CNTL; uint16_t hi = POS1HLD; uint32_t p = ((uint32_t)hi << 16) | lo; 其中 SFR 必须具有 volatile 访问语义；先转无符号32位再左移，避免16位 CPU 上的整数提升问题。检查编译结果，不把合并表达式的求值顺序当成保证。手册的写操作也有次序：先写 POS1HLD，再写 POS1CNTL 触发高字提交；并发写入同样需要所有权。"
+      ],
+      "formula": "P_snapshot = ((uint32_t)H_hold << 16) | L_read。",
+      "sourceIds": [
+        "hold",
+        "ds"
+      ]
+    },
+    {
+      "label": "04 / OWNERSHIP",
+      "title": "硬件快照仍可能被中断里的第二个读者覆盖",
+      "paragraphs": [
+        "同一 QEI1 的普通任务先读低字 FFFF（t0=0x0001FFFF，HLD=0001）；在下一条读取前，外设进位成0x00020000，ISR 也读取 POS1CNTL，HLD 刷新为0002。普通任务恢复时拼出的0x0002FFFF再次错了一整高字。这个场景是按寄存器副作用建立的合成并发反例，并非厂商公布的硅缺陷。",
+        "优先由一个上下文独占 QEI 读取，再向其余消费者发布带时间戳的数据。若确需多处访问，使用平台适当的短临界区保护两次 SFR 读取与任何相关写入，恢复原来的中断状态；它不停止硬件计数，也不能防住绕过临界区访问保持寄存器的 DMA/调试器。还需确保发布的32位值本身不会在16位 CPU 上撕裂。不能用普通 volatile 代替互斥。"
+      ],
+      "formula": "单一读取事务：读低字 → 读保持字 → 发布一致快照；其他访问不得在事务中改写保持字。",
+      "sourceIds": [
+        "hold",
+        "ds"
+      ]
+    },
+    {
+      "label": "05 / AGE",
+      "title": "一致性不等于最新值，仍要计算数据年龄",
+      "paragraphs": [
+        "假设输入合法计数边沿最大400,000格/s（最小相邻边沿间隔2.5 µs），低字快照到发布耗时5 µs。对理想等间隔边沿，发布时相对快照最多约2格变化；与65536格撕裂不同，这是正常的数据年龄。若严格计数上界包含两端点或边沿集中，应按实际边沿模型留余量。",
+        "不要把读完成时间误当作采样时刻；记录第一次读取附近的时间及时间戳误差。临界区延迟要按最坏情况预算。需同步其他传感器时，另行核对具体芯片的硬件捕获、触发路径及勘误：DS80000533T 列出了 Index Counter、Modulo Mode、Velocity Counter 及 Position Capture 的独立问题（事项13/14/32–34，按硅版本表判断）。它们不同于本例的普通读快照机制，不能直接用本例证明捕获链和坐标正确。"
+      ],
+      "formula": "数据年龄误差预算 ≈ 最大计数率 × 快照到使用时间（须有边沿间隔上界模型）。",
+      "sourceIds": [
+        "err",
+        "hold"
+      ]
+    },
+    {
+      "label": "06 / VERIFY",
+      "title": "待执行的台架验收清单",
+      "paragraphs": [
+        "尚未执行。原厂文档只引用出处和原创解释，不复制原图源码。离散模型验证数据撕裂机制而不证明实物性能；上板前核对具体硅版本、引脚、电气条件、计数模式与勘误。"
+      ],
+      "bullets": [
+        "在安全低压测试台使用已知 A/B 序列，让计数跨 0xFFFF 与 0x0000 边界，正反向逐格比较原始参考和读取值；另测全32位回卷。",
+        "对比实时高低字拼接与保持字读取，重复跨低字边界的事件次序；记录低字、高字、读时刻，不只看最终位置。",
+        "受控地在两次访问之间插入同一 QEI 读者，分别验收独占访问、快照发布与临界区；确认编译后的两条 SFR 访问顺序。",
+        "测量低字访问至发布的最坏延迟与计数速率上限，记录过期、异常标志；硬件捕获或其他芯片移植必须另核对寄存器语义。"
+      ],
+      "sourceIds": [
+        "ds",
+        "hold",
+        "err"
+      ]
+    }
+  ]
+});
+window.SensorCaseOverviews["microchip-dspic33ep-qei-coherent-read"] = {
+  "problem": "运行时两次读取并不属于同一时刻，16位字边界可产生65536格的撕裂误差。",
+  "method": "按手册先读低字再读保持寄存器，隔离其他读者，并标识快照时刻。",
+  "boundary": "dsPIC33EP256MC506 的特定寄存器语义；离线离散事件验证，未进行板级测试。",
+  "takeaway": "外设快照、并发所有权和数据年龄是三项独立验收条件。"
+};

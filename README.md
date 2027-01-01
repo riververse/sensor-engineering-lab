@@ -403,3 +403,5 @@ Adds a source-checked TIMER/PPI/SAADC/EasyDMA case and original three-channel fr
 - [LTC2500-32 读操作定义平均窗口](#case/adi-ltc2500-32-read-defined-average)：Rev B pp.39–45 图42–47/表5、串行时序；读出晚一拍使 N=4→5、M=4→8，恒定码 8000→5000。原创整数模型，未上板。运行 `node --test ltc2500-read-average.test.cjs`。
 
 - [MSPM0G3507 ADC 偶发 ±64 LSB 跳码与平均预算](#case/ti-mspm0-rare-code-jump-budget)：SLAZ742H 表1-1/p.7、SLAU846 初版与 SLAAEO8A。单错、正常偏差、原始转换数与 50 µs 三路截止期独立核算。仅原创合成故障模型；未上板。运行 `node --test mspm0-rare-code-jump.test.cjs`。
+
+- [dsPIC33EP QEI 跨字读取与快照所有权](#case/microchip-dspic33ep-qei-coherent-read)：DS70000601C §3.1、DS70000657J p.260、DS80000533T。原创离散事件模型，未上板。运行 `node --test dspic-qei-snapshot.test.cjs`。
